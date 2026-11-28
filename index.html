@@ -6288,10 +6288,12 @@ function pfOnclickParaItem(item) {
 
 function pfBotoesFixos(grupoUsuario, ehAdmin) {
   if (grupoUsuario === 'visitante') {
-    return [
+    const botoesVisitante = [
       { icone: '🏠', label: 'Início', onclick: 'pfIrParaInicio()' },
       { icone: '📅', label: 'Calendário', onclick: "showPage('calendario')" },
     ];
+    if (ehAdmin) botoesVisitante.push({ icone: '⚙️', label: 'Painel Admin', onclick: "showPage('admin')" });
+    return botoesVisitante;
   }
   const botoes = [
     { icone: '🏠', label: 'Início', onclick: 'pfIrParaInicio()' },
@@ -24380,7 +24382,12 @@ function renderDashVisitante(p, user) {
   const nomeCompleto = p.nome || user.displayName || '';
   const primeiroNome = nomeCompleto.split(' ')[0] || 'Visitante';
   document.getElementById('dashv-nome').textContent = primeiroNome;
-  renderPerfilNav('pf-nav-wrap-visitante', 'visitante', false);
+  // mesmo com ficha de visitante, uma admin de verdade (por e-mail) precisa
+  // continuar enxergando o caminho pro Painel Admin — sem isso ela ficaria
+  // sem nenhuma porta de entrada, já que a gaveta antiga some pra quem tem
+  // a navegação nova ativa (ver pfSetNavAtiva)
+  const ehAdminReal = souAdminAtivo(user) && _modoSimulacao === null;
+  renderPerfilNav('pf-nav-wrap-visitante', 'visitante', ehAdminReal);
   wrap.style.display = 'block';
   // a próxima sessão já é carregada uma vez só (carregarProximaSessao, no
   // header) — só copia o que já foi calculado pra cá, igual sincronizarMiniCardsPerfil()
