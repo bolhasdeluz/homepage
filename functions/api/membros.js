@@ -1,9 +1,11 @@
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password',
   'Content-Type': 'application/json',
 };
+
+const ADMIN_PASSWORD = 'admin';
 
 // ── FONTE ÚNICA ───────────────────────────────────────────────────
 // Antes, Tesouraria, Relatório Anual e Meus Pagamentos tinham cada um sua
@@ -11,9 +13,14 @@ const CORS = {
 // card de Meus Pagamentos mostrar 92% enquanto a Tesouraria mostrava 100%).
 // Agora é só aqui: as três páginas buscam o resultado deste endpoint em vez
 // de guardar a lista no próprio HTML.
+//
+// A lista em si (quem conta, desde quando, até quando) mora no KV, editável
+// pela tela de admin "Gerenciar Membros" — estes valores abaixo são só o
+// ponto de partida, usado uma única vez se ninguém nunca editou nada ainda.
+const MEMBROS_CONFIG_KEY = 'membros_config';
 const MEMBROS_TODOS_BASE = ['Ness','Thali','Jaque','Tassi','Brenda','Anne','Vitória','Manu','Juliana','Gabi','Márcia','Nicole','Stephani','Luana','Mikael','Miguel'];
 // Membros que saíram da casa, com o mês (YYYY-MM) a partir do qual não contam mais
-const MEMBROS_SAIDA = { 'Juliana': '2026-07', 'Ness': '2026-07', 'Mikael': '2026-04', 'Miguel': '2026-02' };
+const MEMBROS_SAIDA_BASE = { 'Juliana': '2026-07', 'Ness': '2026-07', 'Mikael': '2026-04', 'Miguel': '2026-02' };
 // mês (YYYY-MM) a partir do qual cada uma passou a contar — só precisa entrada
 // pra quem entrou depois do começo do histórico (ex-membros cadastradas aqui
 // só pra contar certinho em anos passados)
@@ -25,6 +32,23 @@ const MEMBROS_CARGOS_PERMITIDOS = ['Curumim', 'Tamoio', 'Naurú', 'Cacique', 'Ca
 
 function vinculoNormalizar(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+
+async function configObter(KV) {
+  const salvo = await KV.get(MEMBROS_CONFIG_KEY, { type: 'json' });
+  if (salvo && Array.isArray(salvo.membrosTodos)) {
+    return {
+      membrosTodos: salvo.membrosTodos,
+      membrosSaida: salvo.membrosSaida || {},
+      membrosEntrada: salvo.membrosEntrada || {},
+    };
+  }
+  // ninguém editou ainda — parte da lista histórica
+  return {
+    membrosTodos: MEMBROS_TODOS_BASE.slice(),
+    membrosSaida: Object.assign({}, MEMBROS_SAIDA_BASE),
+    membrosEntrada: Object.assign({}, MEMBROS_ENTRADA_BASE),
+  };
 }
 
 // mesmo índice de e-mails mantido por perfil.js — evita cair no list(), que
@@ -47,12 +71,31 @@ export async function onRequest(context) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS });
   }
+
+  if (request.method === 'POST') {
+    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+      return new Response(JSON.stringify({ erro: 'Não autorizado' }), { status: 401, headers: CORS });
+    }
+    const body = await request.json();
+    if (!Array.isArray(body.membrosTodos)) {
+      return new Response(JSON.stringify({ erro: 'membrosTodos precisa ser uma lista' }), { status: 400, headers: CORS });
+    }
+    const config = {
+      membrosTodos: body.membrosTodos.map(String).map(s => s.trim()).filter(Boolean),
+      membrosSaida: body.membrosSaida && typeof body.membrosSaida === 'object' ? body.membrosSaida : {},
+      membrosEntrada: body.membrosEntrada && typeof body.membrosEntrada === 'object' ? body.membrosEntrada : {},
+    };
+    await env.MENU_DATA.put(MEMBROS_CONFIG_KEY, JSON.stringify(config));
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: CORS });
+  }
+
   if (request.method !== 'GET') {
     return new Response('Method not allowed', { status: 405, headers: CORS });
   }
 
-  const membrosTodos = MEMBROS_TODOS_BASE.slice();
-  const membrosEntrada = Object.assign({}, MEMBROS_ENTRADA_BASE);
+  const config = await configObter(env.MENU_DATA);
+  const membrosTodos = config.membrosTodos.slice();
+  const membrosEntrada = Object.assign({}, config.membrosEntrada);
   const membrosIsentos = {};
 
   // completa com quem tem cargo de casa no cadastro de perfis e ainda não
@@ -93,12 +136,12 @@ export async function onRequest(context) {
         if (membro) membrosEntrada[membro] = p.historia.data_entrada.slice(0, 7);
       });
   } catch (e) {
-    // sem acesso ao cadastro de perfis agora — segue só com a base histórica
+    // sem acesso ao cadastro de perfis agora — segue só com a lista configurada
   }
 
   const resultado = {
     membrosTodos,
-    membrosSaida: MEMBROS_SAIDA,
+    membrosSaida: config.membrosSaida,
     membrosEntrada,
     membrosIsentos,
     membrosCargosPermitidos: MEMBROS_CARGOS_PERMITIDOS,
