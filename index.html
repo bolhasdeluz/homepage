@@ -2830,6 +2830,15 @@ Não jogamos pra ver a vida de terceiros: cada jogada é sobre a própria caminh
   </div>
 </div>
 
+<!-- RESUMO MENSAL — quem já pagou a mensalidade do mês, e quem ainda não -->
+<div id="rm-pagantes-overlay" class="overlay">
+  <div class="modal">
+    <button class="modal-close" id="rm-pagantes-fechar">×</button>
+    <div class="modal-title" id="rm-pagantes-titulo">Pagantes do mês</div>
+    <div id="rm-pagantes-lista" style="margin-top:10px"></div>
+  </div>
+</div>
+
 <!-- BOAS-VINDAS -->
 <div id="boas-vindas">
   <div id="boas-vindas-inner">
@@ -3525,7 +3534,7 @@ async function pwaInscreverPush() {
           <div class="rm-secao-titulo"><span class="ic">💰</span> Tesouraria — mês passado</div>
           <div class="rm-tesouraria-mes" id="rm-tes-mes">Ainda não preenchido</div>
           <div class="rm-tes-grid" style="grid-template-columns:1fr 1fr;margin-bottom:6px">
-            <div class="rm-tes-pill" style="background:rgba(196,57,107,.06)"><span class="rm-tes-label">👥 Pagantes</span><span class="rm-tes-valor" id="rm-tes-pct-pag" style="color:var(--rosa);font-size:1.2rem">0%</span><div style="font-family:'DM Sans',sans-serif;font-size:.72rem;color:var(--text-dim);margin-top:1px" id="rm-tes-pag-sub"></div></div>
+            <div class="rm-tes-pill" id="rm-tes-pagantes-pill" style="background:rgba(196,57,107,.06);cursor:pointer" title="Toque pra ver quem já pagou"><span class="rm-tes-label">👥 Pagantes</span><span class="rm-tes-valor" id="rm-tes-pct-pag" style="color:var(--rosa);font-size:1.2rem">0%</span><div style="font-family:'DM Sans',sans-serif;font-size:.72rem;color:var(--text-dim);margin-top:1px" id="rm-tes-pag-sub"></div></div>
             <div class="rm-tes-pill" style="background:rgba(196,57,107,.06)"><span class="rm-tes-label">💰 Coberto</span><span class="rm-tes-valor" id="rm-tes-pct-cob" style="color:var(--rosa);font-size:1.2rem">0%</span></div>
           </div>
           <div class="rm-tes-grid">
@@ -20512,6 +20521,7 @@ const auth = getAuth(app);
     let rmTesouraria = null;
     let rmTesEntradas = 0, rmTesSaidas = 0, rmTesMesLabel = '';
     let rmTesPctPag = 0, rmTesNPag = 0, rmTesTotalMembros = 0, rmTesPctCob = 0;
+    let rmTesPagantesNomes = [], rmTesAtivosNomes = [];
     // mesma fonte única da Tesouraria real, Meus Pagamentos e Relatório Anual —
     // ver /api/membros. Antes esse widget tinha sua própria lista fixa, que saiu
     // de sincronia (faltava a Luana) e mostrava um total diferente do da Tesouraria.
@@ -20779,7 +20789,9 @@ const auth = getAuth(app);
         const pagantes = {};
         doMes.filter(l => l.tipo === 'entrada' && l.subTipo !== 'extra' && l.membro).forEach(l => { pagantes[l.membro] = true; });
         rmTesNPag = Object.keys(pagantes).length;
-        rmTesTotalMembros = rmMembrosAtivos(mesRef).length;
+        rmTesPagantesNomes = Object.keys(pagantes).sort((a,b) => a.localeCompare(b, 'pt-BR'));
+        rmTesAtivosNomes = rmMembrosAtivos(mesRef).slice().sort((a,b) => a.localeCompare(b, 'pt-BR'));
+        rmTesTotalMembros = rmTesAtivosNomes.length;
         rmTesPctPag = rmTesTotalMembros > 0 ? Math.round(rmTesNPag / rmTesTotalMembros * 100) : 0;
 
         // % coberto: quanto das saídas as entradas já cobrem
@@ -20787,6 +20799,7 @@ const auth = getAuth(app);
       } catch(e) {
         console.warn('lancamentos (tesouraria real) load:', e);
         rmTesEntradas = 0; rmTesSaidas = 0; rmTesPctPag = 0; rmTesPctCob = 0; rmTesNPag = 0; rmTesTotalMembros = 0;
+        rmTesPagantesNomes = []; rmTesAtivosNomes = [];
       }
 
       rmRenderTesouraria();
@@ -20802,6 +20815,26 @@ const auth = getAuth(app);
       document.getElementById('rm-tes-pag-sub').textContent = rmTesTotalMembros ? (rmTesNPag + '/' + rmTesTotalMembros + ' membros') : '';
       document.getElementById('rm-tes-pct-cob').textContent = (rmTesPctCob || 0) + '%';
     }
+    function rmEscParaHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function rmAbrirPagantes() {
+      const pagantesSet = new Set(rmTesPagantesNomes);
+      const naoPagaram = rmTesAtivosNomes.filter(m => !pagantesSet.has(m));
+      document.getElementById('rm-pagantes-titulo').textContent = 'Pagantes — ' + (rmTesMesLabel || '');
+      const html = `
+        <div style="font-family:'Cinzel',serif;font-size:.68rem;letter-spacing:.06em;color:var(--green);margin-bottom:6px">✓ JÁ PAGARAM (${rmTesPagantesNomes.length})</div>
+        <div style="font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--text);line-height:1.8;margin-bottom:16px">${rmTesPagantesNomes.length ? rmTesPagantesNomes.map(rmEscParaHtml).join('<br>') : '<span style="font-style:italic;color:var(--text-dim)">Ninguém ainda</span>'}</div>
+        <div style="font-family:'Cinzel',serif;font-size:.68rem;letter-spacing:.06em;color:var(--rosa);margin-bottom:6px">⏳ AINDA NÃO (${naoPagaram.length})</div>
+        <div style="font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--text);line-height:1.8">${naoPagaram.length ? naoPagaram.map(rmEscParaHtml).join('<br>') : '<span style="font-style:italic;color:var(--text-dim)">Ninguém — todo mundo pagou!</span>'}</div>
+      `;
+      document.getElementById('rm-pagantes-lista').innerHTML = html;
+      document.getElementById('rm-pagantes-overlay').classList.add('open');
+    }
+    function rmFecharPagantes() {
+      document.getElementById('rm-pagantes-overlay').classList.remove('open');
+    }
+    document.getElementById('rm-tes-pagantes-pill')?.addEventListener('click', rmAbrirPagantes);
+    document.getElementById('rm-pagantes-fechar')?.addEventListener('click', rmFecharPagantes);
+    document.getElementById('rm-pagantes-overlay')?.addEventListener('click', (e) => { if (e.target.id === 'rm-pagantes-overlay') rmFecharPagantes(); });
     function rmAbrirEditarTesouraria() {
       const t = rmTesouraria || {};
       document.getElementById('rm-tes-inp-obs').value = t.observacao || '';
