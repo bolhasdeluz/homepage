@@ -5562,7 +5562,7 @@ async function pwaInscreverPush() {
       <div class="admin-section-block">
         <div class="admin-section-header" style="cursor:pointer" onclick="adminToggleCategoria(this)">
           <span class="admin-section-title">👥 Pessoas</span>
-          <span class="admin-section-contagem">5</span>
+          <span class="admin-section-contagem">6</span>
           <button class="admin-collapse-btn" onclick="event.stopPropagation();adminToggleCategoria(this.closest('.admin-section-header'))">▾</button>
         </div>
         <div>
@@ -5571,6 +5571,7 @@ async function pwaInscreverPush() {
           <button class="admin-menu-item" onclick="showPage('linha-geral')"><span class="admin-menu-item-icon">🕰️</span><span class="admin-menu-item-label">Linha do Tempo Geral</span></button>
           <button class="admin-menu-item" onclick="showPage('planilha-geral')"><span class="admin-menu-item-icon">🗂️</span><span class="admin-menu-item-label">Planilha Geral</span></button>
           <button class="admin-menu-item" onclick="adminExportarDadosPerfis()"><span class="admin-menu-item-icon">📦</span><span class="admin-menu-item-label">Exportar Dados dos Perfis</span></button>
+          <button class="admin-menu-item" onclick="adminAbrirSecao('membrosconfig');mcCarregar()"><span class="admin-menu-item-icon">👥</span><span class="admin-menu-item-label">Gerenciar Membros (Tesouraria)</span></button>
         </div>
       </div>
       <div class="admin-section-block">
@@ -5767,6 +5768,26 @@ async function pwaInscreverPush() {
             <button class="btn-rosa" style="flex:1;padding:12px;font-size:11px;letter-spacing:.1em" onclick="pushEnviarAdmin()">✦ Mandar</button>
           </div>
           <div id="push-status" style="font-family:'Crimson Pro',serif;font-size:.8rem;font-style:italic;color:var(--text-dim);margin-top:10px;min-height:18px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GERENCIAR MEMBROS (Tesouraria) -->
+    <div id="admin-sub-membrosconfig" style="display:none">
+      <button class="back-btn" onclick="adminVoltarMenu()">← Voltar ao painel</button>
+      <div class="admin-section-block" style="margin-bottom:20px">
+        <div class="admin-section-header">
+          <span class="admin-section-title">👥 Gerenciar Membros (Tesouraria)</span>
+        </div>
+        <div style="padding:12px 16px 0;font-family:'Crimson Pro',serif;font-size:.88rem;color:var(--text-dim);font-style:italic">Quem conta como membro pagante no Resumo Mensal, Tesouraria e Meus Pagamentos. Data de entrada/saída em branco = sempre contou / continua ativa. Pra marcar isenção de mensalidade, edita o perfil da pessoa (Corrente da Casa → ficha → Isento de Mensalidade) — não é aqui.</div>
+        <div id="mc-lista" style="padding:10px 16px"></div>
+        <div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap">
+          <input type="text" id="mc-novo-nome" class="form-input" placeholder="Nome (apelido curto)" style="flex:1;min-width:140px">
+          <button class="btn-add" onclick="mcAdicionar()">+ Adicionar</button>
+        </div>
+        <div style="padding:0 16px 16px">
+          <button class="btn-rosa" style="width:100%;padding:12px;font-size:11px;letter-spacing:.1em" onclick="mcSalvar()">✓ Salvar lista</button>
+          <div id="mc-status" style="font-family:'Crimson Pro',serif;font-size:.8rem;font-style:italic;color:var(--text-dim);margin-top:8px;text-align:center"></div>
         </div>
       </div>
     </div>
@@ -6497,7 +6518,7 @@ window.adminToggleCategoria = adminToggleCategoria;
 
 // ── NAVEGAÇÃO DO PAINEL ADMIN — abre um bloco de cada vez, em vez de tudo
 // empilhado numa rolagem só ──
-const ADMIN_SUBSECOES = ['menu', 'historia', 'avisos', 'qr', 'filhas', 'relatorios', 'notificacoes'];
+const ADMIN_SUBSECOES = ['menu', 'historia', 'avisos', 'qr', 'filhas', 'relatorios', 'notificacoes', 'membrosconfig'];
 function adminAbrirSecao(nome) {
   document.getElementById('admin-menu-principal').style.display = 'none';
   ADMIN_SUBSECOES.forEach(n => {
@@ -6513,6 +6534,73 @@ function adminVoltarMenu() {
     if (el) el.style.display = 'none';
   });
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── GERENCIAR MEMBROS (Tesouraria) — admin decide quem conta como membro
+// pagante, desde quando e até quando, sem precisar pedir pra mexer no código
+// (ver functions/api/membros.js) ──
+let mcMembros = []; // [{nome, entrada, saida}]
+async function mcCarregar() {
+  const el = document.getElementById('mc-lista');
+  el.innerHTML = '<div style="font-family:\'Crimson Pro\',serif;font-style:italic;color:var(--text-dim)">Carregando...</div>';
+  try {
+    const res = await fetch('/api/membros');
+    const d = await res.json();
+    const todos = d.membrosTodos || [];
+    const saida = d.membrosSaida || {};
+    const entrada = d.membrosEntrada || {};
+    mcMembros = todos.map(nome => ({ nome, entrada: entrada[nome] || '', saida: saida[nome] || '' }));
+  } catch (e) {
+    mcMembros = [];
+  }
+  mcRenderLista();
+}
+function mcRenderLista() {
+  const el = document.getElementById('mc-lista');
+  if (!mcMembros.length) { el.innerHTML = '<div style="font-family:\'Crimson Pro\',serif;font-style:italic;color:var(--text-dim)">Nenhum membro cadastrado ainda.</div>'; return; }
+  el.innerHTML = mcMembros.map((m, i) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(196,90,30,.08);flex-wrap:wrap">
+      <span style="font-family:'Cinzel',serif;font-size:.78rem;color:var(--terra);min-width:80px;flex-shrink:0">${m.nome}</span>
+      <input type="month" value="${m.entrada}" title="Conta a partir de (vazio = sempre)" onchange="mcMembros[${i}].entrada=this.value" style="flex:1;min-width:120px;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:.78rem">
+      <input type="month" value="${m.saida}" title="Deixa de contar a partir de (vazio = ativa)" onchange="mcMembros[${i}].saida=this.value" style="flex:1;min-width:120px;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:.78rem">
+      <button onclick="mcRemover(${i})" title="Remover" style="background:none;border:none;color:var(--text-dim);font-size:.9rem;padding:4px 6px">✕</button>
+    </div>`).join('');
+}
+function mcRemover(i) {
+  if (!confirm(`Remover "${mcMembros[i].nome}" da lista? (não apaga o perfil dela, só tira da contagem de mensalidade)`)) return;
+  mcMembros.splice(i, 1);
+  mcRenderLista();
+}
+function mcAdicionar() {
+  const campo = document.getElementById('mc-novo-nome');
+  const nome = campo.value.trim();
+  if (!nome) return;
+  if (mcMembros.some(m => m.nome.toLowerCase() === nome.toLowerCase())) { alert('Já tem alguém com esse nome na lista.'); return; }
+  mcMembros.push({ nome, entrada: '', saida: '' });
+  campo.value = '';
+  mcRenderLista();
+}
+async function mcSalvar() {
+  const status = document.getElementById('mc-status');
+  status.textContent = '✎ salvando...';
+  const membrosTodos = mcMembros.map(m => m.nome);
+  const membrosEntrada = {}; const membrosSaida = {};
+  mcMembros.forEach(m => {
+    if (m.entrada) membrosEntrada[m.nome] = m.entrada;
+    if (m.saida) membrosSaida[m.nome] = m.saida;
+  });
+  try {
+    const res = await fetch('/api/membros', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      body: JSON.stringify({ membrosTodos, membrosEntrada, membrosSaida }),
+    });
+    if (!res.ok) throw new Error('falhou');
+    status.textContent = '✓ salvo!';
+    setTimeout(() => { status.textContent = ''; }, 2500);
+  } catch (e) {
+    status.textContent = 'Erro ao salvar — tenta de novo.';
+  }
 }
 
 async function pushEnviarAdmin() {
