@@ -16010,6 +16010,39 @@ window.ANIVERSARIOS = ANIVERSARIOS;
 const MESES_ANIV = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 let aniversariosEdit = null; // cópia de trabalho quando admin está editando
 
+// lista derivada automaticamente de quem tem "Data de Aniversário" preenchida
+// no próprio perfil — carregada à parte da lista manual acima (ANIVERSARIOS),
+// que continua existindo só pra quem não tem cadastro de perfil (guias,
+// exús, pessoas de fora da casa)
+let ANIVERSARIOS_PERFIS = [];
+function anivNormalizarNome(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+// junta a lista manual com a derivada dos perfis, sem contar duas vezes quem
+// aparece nas duas (prioriza o dado do perfil, que vem de um cadastro de
+// verdade em vez de digitado à mão)
+function aniversariosTodos() {
+  const nomesPerfis = new Set(ANIVERSARIOS_PERFIS.map(a => anivNormalizarNome(a.nome)));
+  const manualSemDuplicar = ANIVERSARIOS.filter(a => !nomesPerfis.has(anivNormalizarNome(a.nome)));
+  return [...manualSemDuplicar, ...ANIVERSARIOS_PERFIS];
+}
+window.aniversariosTodos = aniversariosTodos;
+
+async function carregarAniversariosPerfis() {
+  try {
+    const res = await fetch('/api/perfil?aniversarios=1');
+    if (!res.ok) return;
+    const lista = await res.json();
+    if (!Array.isArray(lista)) return;
+    ANIVERSARIOS_PERFIS = lista;
+    atualizarAniversarioCard();
+    window.rmRenderAniversariantes?.();
+    const overlay = document.getElementById('modal-aniversarios-overlay');
+    if (overlay && overlay.style.display === 'flex') renderModalAniversarios();
+  } catch (e) { console.warn('aniversários de perfis:', e); }
+}
+carregarAniversariosPerfis();
+
 function isAdminAniversarios() {
   try { return typeof calGetGrupo === 'function' && calGetGrupo() === 'admin'; } catch(e) { return false; }
 }
@@ -16040,8 +16073,9 @@ function atualizarAniversarioCard() {
   const hoje = new Date();
   const hm = hoje.getMonth() + 1, hd = hoje.getDate();
 
-  const hojeList = ANIVERSARIOS.filter(a => a.mes === hm && a.dia === hd);
-  const doMesTodos = ANIVERSARIOS
+  const todos = aniversariosTodos();
+  const hojeList = todos.filter(a => a.mes === hm && a.dia === hd);
+  const doMesTodos = todos
     .filter(a => a.mes === hm)
     .sort((a,b) => a.dia - b.dia);
 
@@ -16053,8 +16087,8 @@ function atualizarAniversarioCard() {
     label.textContent = '✦ Aniversariante do Mês';
     nomeEl.textContent = formatarListaNomes(doMesTodos.map(a => a.nome));
     dataEl.textContent = `este mês (${MESES_ANIV[hm-1]})`;
-  } else if (ANIVERSARIOS.length) {
-    const ordenado = [...ANIVERSARIOS].sort((a,b) => (a.mes-b.mes) || (a.dia-b.dia));
+  } else if (todos.length) {
+    const ordenado = [...todos].sort((a,b) => (a.mes-b.mes) || (a.dia-b.dia));
     const proximo = ordenado.find(a => (a.mes > hm) || (a.mes === hm && a.dia > hd)) || ordenado[0];
     label.textContent = '✦ Próximo Aniversário';
     nomeEl.textContent = proximo.nome;
@@ -16087,7 +16121,7 @@ function fecharModalAniversarios() {
 function renderModalAniversarios() {
   const isAdmin = isAdminAniversarios();
   if (isAdmin && !aniversariosEdit) aniversariosEdit = ANIVERSARIOS.map(a => ({...a}));
-  const fonte = isAdmin ? aniversariosEdit : ANIVERSARIOS;
+  const fonte = isAdmin ? aniversariosEdit : aniversariosTodos();
 
   document.getElementById('aniversarios-admin-acoes').style.display = isAdmin ? '' : 'none';
 
@@ -21038,10 +21072,11 @@ const auth = getAuth(app);
     function rmRenderAniversariantes() {
       const wrap = document.getElementById('rm-aniv-lista');
       if (!wrap) return;
-      const doMes = (window.ANIVERSARIOS || []).filter(a => a.mes === rmMesNumero()).sort((a,b) => a.dia - b.dia);
+      const doMes = (window.aniversariosTodos?.() || []).filter(a => a.mes === rmMesNumero()).sort((a,b) => a.dia - b.dia);
       if (!doMes.length) { wrap.innerHTML = '<div class="rm-vazio-secao">Nenhum aniversariante este mês</div>'; return; }
       wrap.innerHTML = doMes.map(a => `<div class="rm-linha"><span>${a.nome}</span><span class="rm-linha-tag">${a.dia} de ${MESES_RM[a.mes-1]}</span></div>`).join('');
     }
+    window.rmRenderAniversariantes = rmRenderAniversariantes;
 
     // ── CARD "PRÓXIMA MANUTENÇÃO" da tela inicial — mesma prioridade usada
     // em manutencao.html: agendada com data mais próxima > em andamento >
@@ -21123,7 +21158,7 @@ const auth = getAuth(app);
       else txt += `Nenhuma sessão de visita marcada no momento\n`;
       txt += `\n`;
 
-      const doMes = (window.ANIVERSARIOS || []).filter(a => a.mes === rmMesNumero()).sort((a,b) => a.dia - b.dia);
+      const doMes = (window.aniversariosTodos?.() || []).filter(a => a.mes === rmMesNumero()).sort((a,b) => a.dia - b.dia);
       txt += `🎂 *Aniversariantes do Mês:*\n`;
       if (doMes.length) doMes.forEach(a => { txt += `• ${a.nome} — ${a.dia} de ${MESES_RM[a.mes-1]}\n`; });
       else txt += `Ninguém este mês\n`;
