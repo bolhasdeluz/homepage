@@ -301,6 +301,28 @@ export async function onRequest(context) {
   const adminPwd = request.headers.get('X-Admin-Password');
   const isAdmin = adminPwd === ADMIN_PASSWORD;
 
+  // GET ?aniversarios=1 — público, só nome + mês/dia de quem tem data de
+  // nascimento cadastrada (perfil ativo). Alimenta o card "Aniversariantes
+  // do Mês" do Resumo Mensal e o mini-card de aniversário do dashboard, que
+  // antes dependiam só de uma lista manual separada (ver ANIVERSARIOS no
+  // index.html) — essa lista manual continua existindo, pros aniversários
+  // de quem não tem cadastro de perfil (ex.: guias, exús, pessoas externas).
+  if (request.method === 'GET' && url.searchParams.get('aniversarios') === '1') {
+    const emails = await perfilIndiceObter(env.MENU_DATA);
+    const perfis = await Promise.all(emails.map(async email => {
+      const val = await env.MENU_DATA.get('perfil:' + email);
+      return val ? JSON.parse(val) : null;
+    }));
+    const aniversariantes = perfis
+      .filter(p => p && p.nome && p.ativo !== false && p.dataNascimento)
+      .map(p => {
+        const [, mes, dia] = p.dataNascimento.split('-').map(n => parseInt(n, 10));
+        return { nome: p.nome, mes, dia };
+      })
+      .filter(a => a.mes >= 1 && a.mes <= 12 && a.dia >= 1 && a.dia <= 31);
+    return new Response(JSON.stringify(aniversariantes), { status: 200, headers: CORS });
+  }
+
   // GET ?todos=1 — admin lista todos os perfis
   if (request.method === 'GET' && url.searchParams.get('todos') === '1') {
     if (!isAdmin) return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
