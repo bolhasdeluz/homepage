@@ -6339,6 +6339,18 @@ function pfOnclickParaItem(item) {
   return '';
 }
 
+// meus-pagamentos.html é uma página separada do site (precisa logar de novo
+// com o Firebase dela) — se a admin estiver "vendo como" outra pessoa, essa
+// página não teria como saber disso sozinha e mostraria a própria conta da
+// admin. Por isso o link carrega o e-mail de quem está sendo simulada junto
+// na URL, pra página já abrir direto no extrato dela, sem precisar escolher
+// de novo no seletor "Ver como admin".
+function pfUrlMeusPagamentos() {
+  const emSimulacao = typeof _modoSimulacao !== 'undefined' && _modoSimulacao !== null;
+  const email = emSimulacao && window._simUsuario?.email;
+  return email ? '/meus-pagamentos.html?simular=' + encodeURIComponent(email) : '/meus-pagamentos.html';
+}
+
 function pfBotoesFixos(grupoUsuario, ehAdmin) {
   if (grupoUsuario === 'visitante') {
     return [
@@ -6352,7 +6364,7 @@ function pfBotoesFixos(grupoUsuario, ehAdmin) {
     { icone: '📅', label: 'Calendário', onclick: "showPage('calendario')" },
     ehAdmin
       ? { icone: '💰', label: 'Financeiro', onclick: "window.open('/tesouraria.html','_self')" }
-      : { icone: '💰', label: 'Meus Pagamentos', onclick: "window.open('/meus-pagamentos.html','_self')" },
+      : { icone: '💰', label: 'Meus Pagamentos', onclick: `window.open('${pfUrlMeusPagamentos()}','_self')` },
   ];
   if (ehAdmin) botoes.push({ icone: '⚙️', label: 'Painel Admin', onclick: "showPage('admin')" });
   return botoes;
