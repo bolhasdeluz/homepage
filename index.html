@@ -3568,25 +3568,25 @@ async function pwaInscreverPush() {
         </div>
 
         <!-- SESSÕES DE VISITA -->
-        <div class="rm-secao">
+        <div class="rm-secao" id="rm-secao-visita">
           <div class="rm-secao-titulo"><span class="ic">🚶</span> Sessões de Visita</div>
           <div class="rm-lista" id="rm-sessoes-visita-lista"><div class="rm-vazio-secao">Carregando...</div></div>
         </div>
 
         <!-- ANIVERSARIANTES -->
-        <div class="rm-secao">
+        <div class="rm-secao" id="rm-secao-aniv">
           <div class="rm-secao-titulo"><span class="ic">🎂</span> Aniversariantes do Mês</div>
           <div class="rm-lista" id="rm-aniv-lista"></div>
         </div>
 
         <!-- MANUTENÇÃO -->
-        <div class="rm-secao">
+        <div class="rm-secao" id="rm-secao-manut">
           <div class="rm-secao-titulo"><span class="ic">🔧</span> Manutenção</div>
           <div class="rm-lista" id="rm-manut-lista"><div class="rm-vazio-secao">Carregando...</div></div>
         </div>
 
         <!-- LISTA DE COMPRAS -->
-        <div class="rm-secao">
+        <div class="rm-secao" id="rm-secao-compras">
           <button class="rm-edit-btn" onclick="showPage('compras')" title="Editar na Lista de Compras">✎</button>
           <div class="rm-secao-titulo"><span class="ic">🛒</span> Itens Faltando</div>
           <div class="rm-lista" id="rm-compras-lista"><div class="rm-vazio-secao">Carregando...</div></div>
@@ -21053,18 +21053,20 @@ const auth = getAuth(app);
           : '<div class="rm-vazio-secao">Nenhuma sessão marcada para este mês</div>';
       }
       if (wrapVisita) {
-        wrapVisita.innerHTML = rmSessoesVisita.length
-          ? rmSessoesVisita.map(linhaHtml).join('')
-          : '<div class="rm-vazio-secao">Nenhuma sessão de visita marcada para este mês</div>';
+        wrapVisita.innerHTML = rmSessoesVisita.map(linhaHtml).join('');
       }
+      const secaoVisita = document.getElementById('rm-secao-visita');
+      if (secaoVisita) secaoVisita.style.display = rmSessoesVisita.length ? '' : 'none';
     }
 
     // ── ANIVERSARIANTES DO MÊS ──
     function rmRenderAniversariantes() {
       const wrap = document.getElementById('rm-aniv-lista');
+      const secao = document.getElementById('rm-secao-aniv');
       if (!wrap) return;
       const doMes = (window.aniversariosTodos?.() || []).filter(a => a.mes === rmMesNumero()).sort((a,b) => a.dia - b.dia);
-      if (!doMes.length) { wrap.innerHTML = '<div class="rm-vazio-secao">Nenhum aniversariante este mês</div>'; return; }
+      if (secao) secao.style.display = doMes.length ? '' : 'none';
+      if (!doMes.length) { wrap.innerHTML = ''; return; }
       wrap.innerHTML = doMes.map(a => `<div class="rm-linha"><span>${a.nome}</span><span class="rm-linha-tag">${a.dia} de ${MESES_RM[a.mes-1]}</span></div>`).join('');
     }
     window.rmRenderAniversariantes = rmRenderAniversariantes;
@@ -21102,8 +21104,10 @@ const auth = getAuth(app);
       rmManutencao = todosItens.filter(i => !['concluida', 'aguardando'].includes(mnStatusReal(i)));
       atualizarManutencaoCard(todosItens);
       const wrap = document.getElementById('rm-manut-lista');
+      const secao = document.getElementById('rm-secao-manut');
       if (!wrap) return;
-      if (!rmManutencao.length) { wrap.innerHTML = '<div class="rm-vazio-secao">Tudo em dia — nenhuma manutenção pendente ✦</div>'; return; }
+      if (secao) secao.style.display = rmManutencao.length ? '' : 'none';
+      if (!rmManutencao.length) { wrap.innerHTML = ''; return; }
       wrap.innerHTML = rmManutencao.map(m => {
         const st = mnStatusReal(m);
         const tag = st === 'agendada' && m.dataLimite ? rmFmtDataISO(m.dataLimite) : (MN_LABEL_STATUS[st] || st).replace(/^\S+\s/, '');
@@ -21115,8 +21119,10 @@ const auth = getAuth(app);
     onSnapshot(collection(db, 'lista_compras'), snap => {
       rmCompras = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(i => i.precisando);
       const wrap = document.getElementById('rm-compras-lista');
+      const secao = document.getElementById('rm-secao-compras');
       if (!wrap) return;
-      if (!rmCompras.length) { wrap.innerHTML = '<div class="rm-vazio-secao">Nada faltando — prateleira em dia ✦</div>'; return; }
+      if (secao) secao.style.display = rmCompras.length ? '' : 'none';
+      if (!rmCompras.length) { wrap.innerHTML = ''; return; }
       wrap.innerHTML = rmCompras.map(c => `<div class="rm-linha"><span>🔴 ${c.nome}</span>${c.categoria ? `<span class="rm-linha-tag">${c.categoria}</span>` : ''}</div>`).join('');
     }, err => console.warn('resumo compras:', err));
 
