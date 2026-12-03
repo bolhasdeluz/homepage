@@ -133,7 +133,12 @@ export async function onRequest(context) {
       .forEach((p) => {
         const normalizado = vinculoNormalizar(p.nome);
         const membro = membrosTodos.find((m) => normalizado.indexOf(vinculoNormalizar(m)) !== -1);
-        if (membro) membrosEntrada[membro] = p.historia.data_entrada.slice(0, 7);
+        // só preenche com a data do perfil se a admin ainda não configurou
+        // nada em Gerenciar Membros — um ajuste manual (ex.: adiar o início
+        // da cobrança de quem é nova na casa) não pode ser sobrescrito pela
+        // data de entrada espiritual registrada na ficha, senão a tela de
+        // Gerenciar Membros não serve pra nada
+        if (membro && config.membrosEntrada[membro] === undefined) membrosEntrada[membro] = p.historia.data_entrada.slice(0, 7);
       });
   } catch (e) {
     // sem acesso ao cadastro de perfis agora — segue só com a lista configurada
