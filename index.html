@@ -712,6 +712,22 @@ footer{
 .dash-terreiro-stat .label{font-family:'Cinzel',serif;font-size:.54rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-top:4px}
 .admin-filhas-vazio{font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--text-dim);font-style:italic;padding:12px 0}
 
+/* CORRENTE DA CASA (admin) em formato de lista, com ordenação — só essa
+   tela; o grid de cartões (.admin-filha-card) continua igual nas outras
+   telas que reaproveitam a mesma ficha (ex: Perfil da Terreira) */
+.admin-filhas-ordem{display:flex;gap:6px;margin:0 0 14px}
+.admin-filhas-lista{display:flex;flex-direction:column}
+.admin-filha-linha{position:relative;display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(196,90,30,.08);cursor:pointer;transition:background .15s}
+.admin-filha-linha:last-child{border-bottom:none}
+.admin-filha-linha:hover{background:var(--rosa-dim)}
+.admin-filha-linha-foto{width:40px;height:40px;border-radius:50%;border:2px solid rgba(196,57,107,.2);background:var(--rosa-dim);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.1rem;color:var(--rosa);overflow:hidden}
+.admin-filha-linha-foto img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.admin-filha-linha-textos{flex:1;min-width:0}
+.admin-filha-linha-nome{font-family:'Cinzel',serif;font-size:.72rem;font-weight:600;letter-spacing:.03em;color:var(--text)}
+.admin-filha-linha-guia{font-family:'Crimson Pro',serif;font-size:.8rem;color:var(--text-dim);font-style:italic}
+.admin-filha-linha-del{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:#fff;border:1px solid var(--border);color:#a33;font-size:.74rem;display:flex;align-items:center;justify-content:center;opacity:.6;transition:.2s}
+.admin-filha-linha-del:hover{opacity:1;border-color:#a33;background:rgba(170,51,51,.08)}
+
 /* ÁRVORE GENEALÓGICA — madrinha/afilhadas, lista aninhada com linhas de conexão */
 .arvore-raizes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:max-content}
 .arvore-raizes>li{margin:0}
@@ -5741,7 +5757,11 @@ async function pwaInscreverPush() {
           </div>
         </div>
         <div style="padding:16px">
-          <div class="admin-filhas-grid" id="admin-filhas-grid">
+          <div class="admin-filhas-ordem">
+            <button class="toggle-pill" id="fo-btn-alfabetica" onclick="filhasSetOrdem('alfabetica')">A-Z</button>
+            <button class="toggle-pill" id="fo-btn-entrada" onclick="filhasSetOrdem('entrada')">📅 Ordem de entrada</button>
+          </div>
+          <div class="admin-filhas-lista" id="admin-filhas-grid">
             <div class="admin-filhas-vazio">Carregando perfis...</div>
           </div>
         </div>
@@ -7378,23 +7398,54 @@ window.obterGuiasCombinados = function(p) {
   return lista;
 };
 
+let _filhasAdminCache = [];
+let _filhasAdminOrdem = 'alfabetica'; // ou 'entrada'
 async function carregarFilhasAdmin() {
   const grid = document.getElementById('admin-filhas-grid');
   if (!grid) return;
   grid.innerHTML = '<div class="admin-filhas-vazio">Carregando...</div>';
   try {
     const res = await fetch('/api/perfil?todos=1', { headers: {'X-Admin-Password':'admin'} });
-    const perfis = await res.json();
-    if (!perfis.length) { grid.innerHTML = '<div class="admin-filhas-vazio">Nenhum perfil salvo ainda.</div>'; return; }
-    const ordenados = [...perfis].sort((a,b) => (a.ativo===false?1:0) - (b.ativo===false?1:0));
-    grid.innerHTML = ordenados.map(p => `
-      <div class="admin-filha-card" style="${p.ativo===false?'opacity:.5':''}" onclick="abrirFicha('${p.email}')">
-        <button type="button" class="admin-filha-del" title="Apagar perfil" onclick="event.stopPropagation();apagarPerfilAdmin('${p.email}')">🗑</button>
-        <div class="admin-filha-foto">${p.foto?`<img src="${p.foto}" alt="">`:'👤'}</div>
-        <div class="admin-filha-nome">${p.nome||p.email.split('@')[0]}${p.ativo===false?' <span style="font-size:.6rem;color:#a33;font-weight:400">(inativa)</span>':''}</div>
-        <div class="admin-filha-guia">${p.guias?.caboclo||p.historia?.guia_chefe||''}</div>
-      </div>`).join('');
-  } catch(e) { grid.innerHTML = '<div class="admin-filhas-vazio">Erro ao carregar.</div>'; }
+    _filhasAdminCache = await res.json();
+  } catch(e) {
+    _filhasAdminCache = [];
+    grid.innerHTML = '<div class="admin-filhas-vazio">Erro ao carregar.</div>';
+    return;
+  }
+  renderFilhasAdminLista();
+}
+function filhasSetOrdem(modo) {
+  _filhasAdminOrdem = modo;
+  renderFilhasAdminLista();
+}
+function renderFilhasAdminLista() {
+  const grid = document.getElementById('admin-filhas-grid');
+  if (!grid) return;
+  document.getElementById('fo-btn-alfabetica')?.classList.toggle('on', _filhasAdminOrdem === 'alfabetica');
+  document.getElementById('fo-btn-entrada')?.classList.toggle('on', _filhasAdminOrdem === 'entrada');
+  const perfis = _filhasAdminCache;
+  if (!perfis.length) { grid.innerHTML = '<div class="admin-filhas-vazio">Nenhum perfil salvo ainda.</div>'; return; }
+  const ordenados = [...perfis].sort((a, b) => {
+    const inativaDiff = (a.ativo === false ? 1 : 0) - (b.ativo === false ? 1 : 0);
+    if (inativaDiff !== 0) return inativaDiff;
+    if (_filhasAdminOrdem === 'entrada') {
+      const da = a.historia?.data_entrada || '9999-99';
+      const db = b.historia?.data_entrada || '9999-99';
+      if (da !== db) return da < db ? -1 : 1;
+    }
+    const nomeA = (a.nome || a.email.split('@')[0]).toLowerCase();
+    const nomeB = (b.nome || b.email.split('@')[0]).toLowerCase();
+    return nomeA.localeCompare(nomeB, 'pt-BR');
+  });
+  grid.innerHTML = ordenados.map(p => `
+    <div class="admin-filha-linha" style="${p.ativo===false?'opacity:.5':''}" onclick="abrirFicha('${p.email}')">
+      <div class="admin-filha-linha-foto">${p.foto?`<img src="${p.foto}" alt="">`:'👤'}</div>
+      <div class="admin-filha-linha-textos">
+        <div class="admin-filha-linha-nome">${p.nome||p.email.split('@')[0]}${p.ativo===false?' <span style="font-size:.6rem;color:#a33;font-weight:400">(inativa)</span>':''}</div>
+        <div class="admin-filha-linha-guia">${p.guias?.caboclo||p.historia?.guia_chefe||''}</div>
+      </div>
+      <button type="button" class="admin-filha-linha-del" title="Apagar perfil" onclick="event.stopPropagation();apagarPerfilAdmin('${p.email}')">🗑</button>
+    </div>`).join('');
 }
 
 // escapa um valor pra CSV: só entra aspas quando o valor tem vírgula, aspas
