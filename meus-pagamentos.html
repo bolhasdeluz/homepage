@@ -621,6 +621,24 @@ function montarSeletorAdmin() {
   document.getElementById('mp-admin-picker').style.display = 'block';
 }
 
+// acha o nome vinculado a esse e-mail (mesmo mapa usado pra quem loga
+// normal) e já deixa selecionado e carregado no seletor "Ver como admin" —
+// usado quando a página abre vinda de um link de simulação
+async function selecionarNoSeletorAdminPorEmail(email) {
+  try {
+    const resVinculo = await fetch('/api/dados?chave=vinculo_membros');
+    const vinculo = await resVinculo.json();
+    const emailAlvo = (email || '').toLowerCase();
+    const nome = vinculo && typeof vinculo === 'object'
+      ? Object.keys(vinculo).find(n => (vinculo[n] || '').toLowerCase() === emailAlvo)
+      : null;
+    if (!nome) return;
+    const sel = document.getElementById('mp-admin-select');
+    if (sel) sel.value = nome;
+    await carregarExtratoPorNome(nome);
+  } catch (e) { console.warn('simular via url:', e); }
+}
+
 async function carregarExtratoContaBolhasDeLuz() {
   document.getElementById('mp-card-obrigacao').style.display = 'none';
   document.getElementById('mp-carregando').style.display = 'block';
@@ -701,6 +719,13 @@ onAuthStateChanged(auth, async (user) => {
       // admin não costuma ter vínculo próprio — mostra o seletor direto,
       // em vez de tentar achar o extrato dela mesma
       montarSeletorAdmin();
+      // veio de um link de "Ver como [pessoa]" do site principal — essa
+      // página é separada e loga de novo com o Firebase dela, então não tem
+      // como saber sozinha que a admin estava simulando alguém; o e-mail vem
+      // na própria URL (ver pfUrlMeusPagamentos no index.html) pra abrir
+      // direto no extrato certo, sem precisar escolher de novo no seletor
+      const emailSimulado = new URLSearchParams(location.search).get('simular');
+      if (emailSimulado) await selecionarNoSeletorAdminPorEmail(emailSimulado);
     } else {
       carregarExtratoPorEmail(user.email);
     }
