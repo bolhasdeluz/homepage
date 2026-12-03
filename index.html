@@ -6396,7 +6396,11 @@ async function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
   if (!alvo) return;
 
   const botoes = pfBotoesFixos(grupoUsuario, ehAdmin);
-  const itens = pfListaSecundaria(grupoUsuario, ehAdmin);
+  // quem é admin de verdade enxerga os itens "só admin" da lista secundária
+  // mesmo numa tela simplificada (ex.: visitante cujo perfil ainda não virou
+  // filha da casa) — os botões fixos continuam no grupo literal do perfil,
+  // só a lista de itens usa o nível de admin
+  const itens = pfListaSecundaria(ehAdmin ? 'admin' : grupoUsuario, ehAdmin);
 
   const gridHtml = `<div class="pf-grid">${botoes.map(b => `
     <a href="#" class="pf-btn" onclick="${b.onclick};return false">
