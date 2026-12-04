@@ -10242,6 +10242,10 @@ window.rifaFecharAtribuir = rifaFecharAtribuir;
 // mostra uma janela de 100 números por vez (fora da faixa da venda
 // digital), cada uma com um seletor de pra quem vai; confirma tudo junto
 let rifaUltimoLote100Resultados = [];
+// última lista de "Revisar vínculos" (agrupada por pessoa) — guardada pra o
+// botão de imprimir talão de cada grupo saber os números certos sem precisar
+// reconstruir o agrupamento de novo
+let rifaUltimaRevisaoGrupos = [];
 
 function rifaAbrirLote100() {
   if (!rifaEhAdmin() || !rifaAtual) return;
@@ -10373,6 +10377,17 @@ function rifaImprimirTalaoDoLote100(idx) {
 }
 window.rifaImprimirTalaoDoLote100 = rifaImprimirTalaoDoLote100;
 
+// comprovante com os números que uma pessoa já comprou, puxado da lista de
+// Revisar Vínculos — diferente do talão em branco (De/Até), já vem com nome
+// (e telefone, se tiver) preenchidos, pronto pra entregar ou guardar
+function rifaImprimirTalaoDoGrupo(idx) {
+  const g = rifaUltimaRevisaoGrupos[idx];
+  if (!g) return;
+  const numeros = g.numeros.map(n => n.numero);
+  rifaImprimirTalao(numeros, null, g.nome, g.telefone);
+}
+window.rifaImprimirTalaoDoGrupo = rifaImprimirTalaoDoGrupo;
+
 async function rifaConfirmarAtribuicao() {
   if (!rifaEhAdmin() || !rifaSelecionados.size) return;
   const nome = document.getElementById('rf-atribuir-nome').value.trim();
@@ -10450,21 +10465,24 @@ function rifaAbrirRevisao() {
       grupos[chave] = {
         nome: info.nome || '(sem nome)',
         contato: [info.email, info.telefone].filter(Boolean).join(' · ') || '(sem contato)',
+        telefone: info.telefone || '',
         numeros: [],
       };
     }
     grupos[chave].numeros.push({ numero, status: info.status });
   });
   const lista = Object.values(grupos).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  rifaUltimaRevisaoGrupos = lista;
   let htmlTodos;
   if (!lista.length) {
     htmlTodos = '<p class="cal-empty">Nenhum número reservado, atribuído ou pago ainda.</p>';
   } else {
-    htmlTodos = lista.map(g => {
+    htmlTodos = lista.map((g, i) => {
       const numerosTexto = g.numeros.sort((a, b) => a.numero.localeCompare(b.numero)).map(n => `${n.numero} (${n.status})`).join(', ');
       return `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
           <div style="font-weight:700">${calEsc(g.nome)} <span style="font-weight:400;color:var(--text-dim);font-size:.8rem">— ${calEsc(g.contato)}</span></div>
           <div style="font-size:.85rem;color:var(--text-dim);margin-top:2px">${g.numeros.length} número(s): ${calEsc(numerosTexto)}</div>
+          <button class="rm-btn-mes" style="margin-top:6px;padding:6px 12px" onclick="rifaImprimirTalaoDoGrupo(${i})">🖨️ Imprimir comprovante</button>
         </div>`;
     }).join('');
   }
@@ -10861,12 +10879,23 @@ function rifaImprimirTalaoAtribuido() {
 }
 window.rifaImprimirTalaoAtribuido = rifaImprimirTalaoAtribuido;
 
-function rifaImprimirTalao(numeros, nomeVendedora) {
+function rifaImprimirTalao(numeros, nomeVendedora, nomeComprador, telefoneComprador) {
   const r = rifaAtual;
   const metaPartes = [rifaFormatarPreco(r.precoPorNumero)];
   if (r.dataSorteio) metaPartes.push(`Sorteio: ${r.dataSorteio}`);
   const meta = metaPartes.join(' · ');
   const qrDataURI = RIFA_PIX_QR_DATA_URI;
+
+  // quando já se sabe quem comprou (ex: comprovante gerado a partir de
+  // Revisar Vínculos), mostra nome/telefone preenchidos em vez das linhas em
+  // branco pra escrever à mão — essas são só pra talão impresso de antemão,
+  // sem comprador definido ainda
+  const campoComprador = nomeComprador
+    ? `<div class="talao-campo-label">Comprador:</div><div class="talao-meta" style="font-weight:700">${nomeComprador}</div>`
+    : `<div class="talao-campo-label">Nome do comprador:</div><div class="talao-linha"></div>`;
+  const campoTelefone = telefoneComprador
+    ? `<div class="talao-campo-label">Telefone:</div><div class="talao-meta">${telefoneComprador}</div>`
+    : `<div class="talao-campo-label">Telefone:</div><div class="talao-linha"></div>`;
 
   const ticketsHtml = numeros.map(numero => `
     <div class="talao-ticket">
@@ -10877,10 +10906,8 @@ function rifaImprimirTalao(numeros, nomeVendedora) {
         <div class="talao-meta">${meta}</div>
         ${nomeVendedora ? `<div class="talao-meta">Vendedora: ${nomeVendedora}</div>` : ''}
         <div class="talao-numero">${numero}</div>
-        <div class="talao-campo-label">Nome do comprador:</div>
-        <div class="talao-linha"></div>
-        <div class="talao-campo-label">Telefone:</div>
-        <div class="talao-linha"></div>
+        ${campoComprador}
+        ${campoTelefone}
       </div>
       <div class="talao-ingresso">
         <div class="talao-cabecalho">
