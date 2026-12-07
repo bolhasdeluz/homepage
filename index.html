@@ -2381,7 +2381,8 @@ input.pg-cel-input[type=number]{min-width:60px}
     <div class="dash-section-title dash-toggle" onclick="dashToggleSecao(this)"><span class="dash-toggle-arrow">▸</span> Pontos Riscados</div>
     <div class="dash-badges-grid dash-collapsible" id="dash-pontos-riscados" style="display:none"></div>
 
-    <div style="text-align:center;margin-top:22px">
+    <div style="text-align:center;margin-top:22px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn-rosa" style="cursor:pointer" onclick="abrirRetrospectiva()">✦ Minha Retrospectiva</button>
       <button class="btn-rosa" style="cursor:pointer" onclick="showSuaHistoria()">✎ Editar minha ficha</button>
     </div>
   </div>
@@ -2512,6 +2513,17 @@ input.pg-cel-input[type=number]{min-width:60px}
       <div class="dash-section-title" style="margin-top:0">Sua linha do tempo</div>
       <div class="dash-timeline-wrap" style="margin-top:0">
         <div id="dash-timeline" style="position:relative"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RETROSPECTIVA PESSOAL (chamado pelo botão "✦ Minha Retrospectiva") -->
+  <div id="dash-retro-modal-overlay" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(40,10,20,.55);backdrop-filter:blur(4px);align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto">
+    <div style="background:#fff5f2;border-radius:14px;box-shadow:0 8px 40px rgba(196,57,107,.18);width:100%;max-width:480px;margin:20px auto;padding:0;position:relative;overflow:hidden">
+      <button onclick="document.getElementById('dash-retro-modal-overlay').style.display='none';document.body.style.overflow=''" style="position:absolute;top:14px;right:16px;background:rgba(255,255,255,.3);border:none;color:#fff;border-radius:50%;width:28px;height:28px;font-size:1.1rem;cursor:pointer;z-index:2;line-height:1">×</button>
+      <div class="rm-frame" id="retro-frame" style="margin:0"></div>
+      <div style="padding:14px 18px">
+        <button class="btn-rosa" id="retro-btn-imagem" style="width:100%;text-align:center" onclick="retroGerarImagem()">📤 Gerar Imagem</button>
       </div>
     </div>
   </div>
@@ -24077,6 +24089,105 @@ function abrirLinhaDoTempoModal() {
   renderTimeline(alvoSalvarPerfil().perfilBase || {}, 'dash-timeline');
 }
 window.abrirLinhaDoTempoModal = abrirLinhaDoTempoModal;
+
+// ── RETROSPECTIVA PESSOAL — "versão simples": só reaproveita o que já tá
+// salvo no perfil (mesma extração de eventos da Linha do Tempo, ver
+// extrairEventosPessoa), filtrado pro ano corrente. Sem cruzar com
+// Tesouraria/presença de propósito — o tom aqui é de conquista, não de
+// cobrança, e esses dois ainda não têm como ser contados com confiança
+// por pessoa (ver nota deixada pra Anna sobre a versão mais rica).
+function retroDadosDoAno(p) {
+  const ano = new Date().getFullYear();
+  const anoStr = String(ano);
+  const eventosDoAno = extrairEventosPessoa(p)
+    .filter((e) => !e.oculto && e.data && e.data.slice(0, 4) === anoStr)
+    .sort((a, b) => a.data.localeCompare(b.data));
+  const pontosDoAno = (p.pontosRiscados || [])
+    .filter((pt) => pt.data && pt.data.slice(0, 4) === anoStr)
+    .sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  const tempo = window.calcTempo?.(p.historia?.data_entrada);
+  return { ano, eventosDoAno, pontosDoAno, tempo };
+}
+
+function retroRenderFrame(p, dados, elId) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const { ano, eventosDoAno, pontosDoAno, tempo } = dados;
+  const totalConquistas = eventosDoAno.length + pontosDoAno.length;
+
+  const eventosHtml = eventosDoAno.map((e) => `
+    <div class="rm-linha"><span>${calEsc(e.label)}${e.nome ? ' — ' + calEsc(e.nome) : ''}</span><span class="rm-linha-tag">${fmtData(e.data)}</span></div>`).join('');
+  const pontosHtml = pontosDoAno.map((pt) => `
+    <div class="rm-linha"><span>${calEsc(pt.descricao || 'Ponto riscado')}</span><span class="rm-linha-tag">${fmtData(pt.data)}</span></div>`).join('');
+
+  el.innerHTML = `
+    <div class="rm-header">
+      <div class="rm-header-eyebrow">✦ Terreiro Bolhas de Luz ✦</div>
+      <div class="rm-header-titulo">Retrospectiva ${ano}</div>
+      <div class="rm-header-sub">${calEsc(p.nome || '')}</div>
+    </div>
+    <div class="rm-body">
+      ${tempo ? `<div class="rm-secao"><div class="rm-secao-titulo"><span class="ic">🌸</span> Caminhada</div><div class="rm-lista"><div class="rm-linha"><span>Tempo de casa</span><span class="rm-linha-tag">${calEsc(tempo)}</span></div></div></div>` : ''}
+      <div class="rm-secao">
+        <div class="rm-secao-titulo"><span class="ic">✦</span> Marcos de ${ano}</div>
+        <div class="rm-lista">${eventosHtml || '<div class="rm-vazio-secao">Nenhum marco novo registrado esse ano</div>'}</div>
+      </div>
+      ${pontosDoAno.length ? `<div class="rm-secao"><div class="rm-secao-titulo"><span class="ic">🎵</span> Pontos Riscados</div><div class="rm-lista">${pontosHtml}</div></div>` : ''}
+      <div class="rm-secao" style="text-align:center">
+        <div style="font-family:'Playfair Display',serif;font-size:1.6rem;color:var(--rosa);font-weight:600">${totalConquistas}</div>
+        <div style="font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim)">conquista${totalConquistas === 1 ? '' : 's'} em ${ano}</div>
+      </div>
+    </div>`;
+}
+
+function abrirRetrospectiva() {
+  const { perfilBase } = alvoSalvarPerfil();
+  const p = perfilBase || {};
+  retroRenderFrame(p, retroDadosDoAno(p), 'retro-frame');
+  document.getElementById('dash-retro-modal-overlay').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+window.abrirRetrospectiva = abrirRetrospectiva;
+
+async function retroGerarImagem() {
+  const btn = document.getElementById('retro-btn-imagem');
+  const textoOriginal = btn.textContent;
+  btn.textContent = '⏳ Gerando...';
+  btn.disabled = true;
+  try {
+    const frame = document.getElementById('retro-frame');
+    const palco = document.createElement('div');
+    palco.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff5f2;padding:16px;width:512px;';
+    const wrap = document.createElement('div');
+    wrap.className = 'rm-frame';
+    wrap.style.margin = '0';
+    wrap.style.width = '480px';
+    wrap.style.maxWidth = '480px';
+    wrap.innerHTML = frame.innerHTML;
+    palco.appendChild(wrap);
+    document.body.appendChild(palco);
+
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    const canvas = await html2canvas(wrap, { scale: 2, backgroundColor: '#fff5f2', useCORS: true });
+    document.body.removeChild(palco);
+
+    canvas.toBlob((blob) => {
+      btn.textContent = textoOriginal;
+      btn.disabled = false;
+      if (!blob) { alert('Não deu pra gerar a imagem. Tenta de novo.'); return; }
+      const ano = new Date().getFullYear();
+      window.mostrarPreviaImagem(blob, `retrospectiva-${ano}.png`, `Minha Retrospectiva ${ano} — Bolhas de Luz`);
+    }, 'image/png');
+  } catch (e) {
+    console.warn('erro ao gerar imagem da retrospectiva:', e);
+    btn.textContent = textoOriginal;
+    btn.disabled = false;
+    alert('Não deu pra gerar a imagem agora. Tenta de novo.');
+  }
+}
+window.retroGerarImagem = retroGerarImagem;
 
 window.dashToggleSecao = function(tituloEl) {
   const grid = tituloEl.nextElementSibling;
