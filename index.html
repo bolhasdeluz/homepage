@@ -12841,12 +12841,12 @@ function pcalGerarHtmlCompleto(ano) {
     <style>
       *{box-sizing:border-box}
       body{font-family:Georgia,'Times New Roman',serif;margin:0;padding:14px;color:#2e1a0e;background:#fff}
-      .pcal-pagina{max-width:760px;margin:0 auto}
+      .pcal-pagina{max-width:1000px;margin:0 auto;transform-origin:top center}
       .pcal-cabecalho{text-align:center;margin-bottom:14px}
       .pcal-logo{width:46px;height:46px;object-fit:contain;margin-bottom:4px}
       .pcal-titulo{font-size:1.3rem;font-weight:700;letter-spacing:.03em}
       .pcal-subtitulo{font-size:.72rem;color:#8a6070;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
-      .pcal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+      .pcal-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
       .pcal-mes{border:1px solid #e3b8a0;border-radius:10px;padding:6px 7px 8px;break-inside:avoid;page-break-inside:avoid}
       .pcal-mes-nome{text-align:center;font-weight:700;font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;color:#c4396b;margin-bottom:4px}
       .pcal-grade-semana,.pcal-grade-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
@@ -12866,11 +12866,11 @@ function pcalGerarHtmlCompleto(ano) {
       .pcal-legenda-item{display:flex;align-items:center;gap:5px}
       .pcal-legenda-bola{display:inline-block;width:9px;height:9px;border-radius:50%}
       .pcal-rodape{text-align:center;margin-top:12px;font-size:.6rem;color:#8a6070;font-style:italic}
-      @page{size:A4 portrait;margin:10mm}
+      @page{size:A4 landscape;margin:8mm}
       @media print{ body{padding:0} }
     </style></head>
     <body>
-      <div class="pcal-pagina">
+      <div class="pcal-pagina" id="pcal-pagina">
         <div class="pcal-cabecalho">
           <img class="pcal-logo" src="${RIFA_LOGO_DATA_URI}" alt="">
           <div class="pcal-titulo">✦ Terreiro Bolhas de Luz ✦</div>
@@ -12880,7 +12880,35 @@ function pcalGerarHtmlCompleto(ano) {
         <div class="pcal-legenda">${legendaCoresHtml}</div>
         <div class="pcal-rodape">Terreiro Bolhas de Luz · Porto Alegre, RS</div>
       </div>
-    </body></html>`;
+    </body>
+    <script>
+    // o calendário dos 12 meses tem altura variável (meses com mais sessões
+    // geram legendas mais longas) — em vez de confiar só na quebra de
+    // página do navegador (que às vezes corta no meio de um mês), encolhe
+    // a página inteira na razão exata que faz tudo caber numa folha só de
+    // A4 paisagem, do jeito que uma pessoa real mede "será que cabe?"
+    (function () {
+      function ajustarEscala() {
+        var pagina = document.getElementById('pcal-pagina');
+        if (!pagina) { window.__pcalPronto = true; return; }
+        var mmParaPx = 96 / 25.4;
+        var alturaDisponivel = (210 - 16) * mmParaPx;
+        var larguraDisponivel = (297 - 16) * mmParaPx;
+        var alturaConteudo = pagina.scrollHeight;
+        var larguraConteudo = pagina.scrollWidth;
+        var escala = Math.min(1, alturaDisponivel / alturaConteudo, larguraDisponivel / larguraConteudo);
+        if (escala < 1) {
+          pagina.style.transform = 'scale(' + escala + ')';
+          document.body.style.height = (alturaConteudo * escala) + 'px';
+          document.body.style.overflow = 'hidden';
+        }
+        window.__pcalPronto = true;
+      }
+      if (document.readyState === 'complete') ajustarEscala();
+      else window.addEventListener('load', ajustarEscala);
+    })();
+    <\/script>
+    </html>`;
 
   return html;
 }
@@ -12891,7 +12919,14 @@ function calImprimirCalendarioAnual() {
   if (!win) { alert('O navegador bloqueou a janela de impressão — permite pop-ups pra esse site.'); return; }
   win.document.write(html);
   win.document.close();
-  setTimeout(() => win.print(), 400);
+  // espera o ajuste de escala (ver <script> em pcalGerarHtmlCompleto) terminar
+  // antes de imprimir — até 2s, pra não arriscar imprimir com o cálculo de
+  // tamanho ainda não feito; se passar disso, imprime assim mesmo
+  const tentarImprimir = (tentativas) => {
+    if (win.__pcalPronto || tentativas <= 0) { win.print(); return; }
+    setTimeout(() => tentarImprimir(tentativas - 1), 100);
+  };
+  setTimeout(() => tentarImprimir(20), 100);
 }
 window.calImprimirCalendarioAnual = calImprimirCalendarioAnual;
 
