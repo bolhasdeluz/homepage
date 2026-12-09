@@ -5286,6 +5286,7 @@ async function pwaInscreverPush() {
           <option value="Cambona">Cambona</option>
           <option value="Tamboreiro">Tamboreiro</option>
           <option value="Curumim">Curumim</option>
+          <option value="Ogaygua">Ogaygua</option>
         </select>
       </div>
       <div><label class="form-label">Grupo de acesso</label>
@@ -14318,9 +14319,9 @@ function guiasFiltrar(busca) {
 
 // ── QUADRO DAS FILHAS (só admin) — nome, cargo, tempo de casa e selos de
 // Cruzamento/Corte (ou cambonagem, se ainda não foi cruzada/cortada) ─────
-// só entram cargos "de casa" (Curumim até Mãe da Casa, incluindo Cambona e
-// Naurú) — Tamboreiro e quem não tem cargo definido ficam de fora
-const QF_CARGOS_PERMITIDOS = ['Curumim', 'Tamoio', 'Naurú', 'Cacique', 'Mãe da Casa', 'Cambona'];
+// só entram cargos "de casa" (Curumim até Mãe da Casa, incluindo Cambona,
+// Naurú e Ogaygua) — Tamboreiro e quem não tem cargo definido ficam de fora
+const QF_CARGOS_PERMITIDOS = ['Curumim', 'Tamoio', 'Naurú', 'Cacique', 'Mãe da Casa', 'Cambona', 'Ogaygua'];
 let qfDados = [];
 let qfSelecionados = new Set();
 let qfBuscaAtual = '';
@@ -14416,7 +14417,7 @@ const PG_GRUPOS = [
   { key:'extras',      label:'Cortes e Cruzamentos (clique pra abrir a ficha)' },
 ];
 
-const PG_CARGO_OPCOES = ['', 'Mãe da Casa', 'Cacique', 'Tamoio', 'Naurú', 'Cambona', 'Tamboreiro', 'Curumim'];
+const PG_CARGO_OPCOES = ['', 'Mãe da Casa', 'Cacique', 'Tamoio', 'Naurú', 'Cambona', 'Tamboreiro', 'Curumim', 'Ogaygua'];
 const PG_GRUPO_ACESSO_OPCOES = [
   ['visitante', 'Visitante (padrão)'], ['filhas', 'Corrente da Casa'],
   ['tamboreiro', 'Tamboreiro'], ['amigos', 'Amigos'], ['assistencia', 'Assistência'],
@@ -24050,6 +24051,7 @@ const DASH_FRASES_CARGO = {
   'Cambona':      'Cuida dos detalhes que sustentam cada gira.',
   'Tamboreiro':   'Dá o ritmo e o axé de cada sessão.',
   'Curumim':      'Os primeiros passos de uma caminhada que floresce.',
+  'Ogaygua':      'Cumpre com dedicação o papel que assumiu na casa.',
 };
 
 const DASH_BADGES_GUIAS = [
@@ -24636,7 +24638,11 @@ const CARGO_CACIQUE = 'Cacique';
 // do Cacique — nenhum dos dois empilhado como um degrau próprio
 const CARGO_CAMBONA = 'Cambona';
 const CARGO_TAMBOREIRO = 'Tamboreiro';
-const CARGO_ORDEM_RESTANTE = ['Tamoio', 'Naurú', 'Curumim'];
+// Ogaygua é função à parte igual Cambona/Tamboreiro, só que do lado do
+// Curumim (a base da escada) em vez do topo — por isso Curumim sai do
+// loop genérico de baixo e ganha uma linha composta própria com ela
+const CARGO_OGAYGUA = 'Ogaygua';
+const CARGO_ORDEM_RESTANTE = ['Tamoio', 'Naurú'];
 
 function terreiroNodoHierarquiaHtml(p) {
   const foto = p.foto ? `<img src="${p.foto}" alt="">` : '👤';
@@ -24677,11 +24683,13 @@ function terreiroRenderHierarquia(perfis) {
   const cacique = porCargo(CARGO_CACIQUE);
   const cambona = porCargo(CARGO_CAMBONA);
   const tamboreiro = porCargo(CARGO_TAMBOREIRO);
+  const curumim = porCargo('Curumim');
+  const ogaygua = porCargo(CARGO_OGAYGUA);
   const escadaResto = CARGO_ORDEM_RESTANTE.map(cargo => ({ titulo: cargo, pessoas: porCargo(cargo) })).filter(n => n.pessoas.length);
 
   // quem não tem um cargo da escada não entra na Hierarquia — ela é só sobre
   // cargos; a lista completa de filhas da casa já está na grade logo abaixo
-  if (!maeDaCasa.length && !cacique.length && !cambona.length && !tamboreiro.length && !escadaResto.length) {
+  if (!maeDaCasa.length && !cacique.length && !cambona.length && !tamboreiro.length && !escadaResto.length && !curumim.length && !ogaygua.length) {
     wrap.innerHTML = '<div class="admin-filhas-vazio">Ainda não encontrei cargos preenchidos nas fichas.</div>';
     return;
   }
@@ -24705,6 +24713,11 @@ function terreiroRenderHierarquia(perfis) {
     html += hierarquiaNivelHtml(n.titulo, n.pessoas, larguraBase + nivel * larguraPasso);
     nivel++;
   });
+
+  if (curumim.length || ogaygua.length) {
+    html += hierarquiaLinhaCompostaHtml('', [], 'Curumim', curumim, larguraBase + nivel * larguraPasso, CARGO_OGAYGUA, ogaygua);
+    nivel++;
+  }
 
   wrap.innerHTML = html;
 }
