@@ -2576,6 +2576,7 @@ input.pg-cel-input[type=number]{min-width:60px}
 <!-- MODAL EDITAR MINHA FICHA (abre pelo botão ✎ Editar no Início) -->
 <div id="mh-modal-overlay" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(40,10,20,.55);backdrop-filter:blur(4px);align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto">
   <div style="background:#fff;border-radius:16px;box-shadow:0 8px 40px rgba(196,57,107,.18);width:100%;max-width:900px;margin:20px auto 40px;padding:30px 26px;position:relative">
+    <button id="mh-btn-editar" onclick="mhAtivarEdicao()" style="position:absolute;top:14px;right:52px;background:none;border:1px solid var(--border);border-radius:6px;padding:6px 14px;font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.08em;color:var(--rosa);cursor:pointer;z-index:2">✎ Editar</button>
     <button onclick="fecharEditarPerfilModal()" style="position:absolute;top:16px;right:18px;background:none;border:none;font-size:1.5rem;color:var(--text-dim);cursor:pointer;z-index:2">×</button>
     <div style="font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:600;color:var(--text);margin-bottom:4px">Minha Ficha</div>
     <p style="font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--text-dim);font-style:italic;margin-bottom:6px">Guias, datas, cruzamentos e sua caminhada espiritual na casa.</p>
@@ -2589,7 +2590,11 @@ input.pg-cel-input[type=number]{min-width:60px}
           <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px;box-shadow:0 2px 12px rgba(180,60,90,.06)">
             <div style="font-family:'Playfair Display',serif;font-size:1rem;font-weight:600;color:var(--text);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)">— História</div>
             <div class="perfil-grid" id="mh-grid-historia"></div>
-            <div style="margin-top:12px">
+            <div style="margin-top:12px" class="perfil-field" id="mh-madrinha-visualizacao">
+              <label>Madrinha</label>
+              <div class="valor" id="mh-view-madrinha">—</div>
+            </div>
+            <div style="margin-top:12px;display:none" id="mh-madrinha-edicao">
               <label class="form-label">Madrinha</label>
               <select class="form-input" id="mh-edit-madrinha" style="margin-bottom:0">
                 <option value="">Carregando...</option>
@@ -2609,7 +2614,8 @@ input.pg-cel-input[type=number]{min-width:60px}
           <!-- Quimbanda — apronte e cortes, com contagem de aves -->
           <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px;box-shadow:0 2px 12px rgba(180,60,90,.06)">
             <div style="font-family:'Playfair Display',serif;font-size:1rem;font-weight:600;color:var(--text);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)">— Quimbanda</div>
-            <div id="mh-quimbanda-edicao">
+            <div class="perfil-grid" id="mh-quimbanda-visualizacao"></div>
+            <div id="mh-quimbanda-edicao" style="display:none">
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
                 <div><label class="form-label">Apronte</label><input type="date" class="form-input" id="mh-edit-apronte" style="margin-bottom:0"></div>
                 <div><label class="form-label">Galinhas</label><input type="number" min="0" class="form-input" id="mh-edit-apronte_galinhas" style="margin-bottom:0" placeholder="0"></div>
@@ -2640,10 +2646,23 @@ input.pg-cel-input[type=number]{min-width:60px}
             <div id="mh-pontos-lista" style="display:flex;flex-direction:column;gap:10px"></div>
             <div id="mh-pontos-status" style="font-family:'Cinzel',serif;font-size:.62rem;color:var(--text-dim);margin-top:8px"></div>
           </div>
-          <!-- Sobre você e observações — sempre editável -->
+          <!-- Sobre você e observações -->
           <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px;box-shadow:0 2px 12px rgba(180,60,90,.06)">
             <div style="font-family:'Playfair Display',serif;font-size:1rem;font-weight:600;color:var(--text);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)">— Sobre você e observações</div>
-            <div id="sh-form-edicao">
+            <div id="sh-visualizacao">
+              <div class="perfil-field" style="margin-bottom:14px">
+                <label>Sobre você</label>
+                <div class="valor" id="sh-view-descricao">—</div>
+              </div>
+              <div class="perfil-field">
+                <label>Observações / pedido à Mãe da Casa</label>
+                <div class="valor" id="sh-view-notas">—</div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:16px">
+                <button onclick="fecharEditarPerfilModal()" style="background:none;border:1px solid var(--border);border-radius:6px;padding:8px 16px;font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.08em;color:var(--text-dim);cursor:pointer">Fechar</button>
+              </div>
+            </div>
+            <div id="sh-form-edicao" style="display:none">
               <div>
                 <label class="form-label">Sobre você (aparece na página de Guias)</label>
                 <textarea class="form-input" id="sh-edit-descricao" rows="3" placeholder="Conte um pouco sobre você, sua caminhada espiritual, seus interesses..." style="font-size:14px;resize:vertical"></textarea>
@@ -2660,7 +2679,6 @@ input.pg-cel-input[type=number]{min-width:60px}
                 <div class="perfil-msg-ok" id="sh-msg-ok" style="display:none">✦ Salvo!</div>
               </div>
             </div>
-            <div id="sh-notas-atual" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-family:'Crimson Pro',serif;font-size:.85rem;color:var(--text-dim)"></div>
           </div>
         </div>
     </div>
@@ -22112,6 +22130,14 @@ window._getCurrentUser = () => {
 };
 window._getPerfilData  = () => perfilData;
 window._getPerfilDataReal = () => perfilData; // referência fixa para restaurar após simulação
+// Minha Ficha abre sempre em modo leitura (ficha bonitinha, só pra ver) — o
+// botão "✎ Editar" no topo do modal é que troca pra modo edição (formulário
+// com os mesmos campos). Fica guardado o último perfil/user renderizados pra
+// poder trocar de modo sem precisar buscar tudo de novo.
+let _mhModoEdicao = false;
+let _mhUltimoPerfil = null;
+let _mhUltimoUser = null;
+
 window.showSuaHistoria = function() {
   const user = window._getCurrentUser && window._getCurrentUser();
   if (!user) { openLogin(); return; }
@@ -22123,6 +22149,7 @@ window.showSuaHistoria = function() {
   // só evita abrir um formulário que nunca vai conseguir salvar. Admin
   // simulando continua podendo editar normalmente (a gravação vai como admin)
   if (!emSimulacao && grupoEfetivoDoPerfil(perfilParaUsar) === 'visitante') return;
+  _mhModoEdicao = false;
   renderMinhaHistoria(perfilParaUsar, user);
   document.getElementById('mh-modal-overlay').style.display = 'flex';
   document.body.style.overflow = 'hidden';
@@ -22135,10 +22162,21 @@ window.fecharEditarPerfilModal = function() {
   document.body.style.overflow = '';
 };
 
+// troca a Minha Ficha de modo leitura pra modo edição (botão "✎ Editar" no topo)
+window.mhAtivarEdicao = function() {
+  _mhModoEdicao = true;
+  renderMinhaHistoria(_mhUltimoPerfil, _mhUltimoUser);
+};
+
 function renderMinhaHistoria(p, user) {
   p = p || perfilData || {};
   user = user || currentUser;
   if (!user) return;
+  _mhUltimoPerfil = p;
+  _mhUltimoUser = user;
+
+  const btnEditar = document.getElementById('mh-btn-editar');
+  if (btnEditar) btnEditar.style.display = _mhModoEdicao ? 'none' : '';
 
   // aniversário (se cadastrado) — única info que não aparece em outro lugar da Início
   const aniversarioEl = document.getElementById('mh-aniversario');
@@ -22152,42 +22190,62 @@ function renderMinhaHistoria(p, user) {
     } else aniversarioEl.style.display = 'none';
   }
 
-  // última observação salva (exibida no modo leitura)
-  const notasAtualEl = document.getElementById('sh-notas-atual');
-  if (notasAtualEl) {
-    if (p.notas && p.notas.trim()) {
-      notasAtualEl.textContent = '💬 ' + p.notas.trim();
-      notasAtualEl.style.display = 'block';
-    } else {
-      notasAtualEl.style.display = 'none';
-    }
+  // fichas — renderCamposPerfil já desenha modo leitura (valor em texto) ou
+  // modo edição (input) sozinho, de acordo com o 3º argumento
+  renderCamposPerfil(camposHistoria,  'mh-grid-historia',    p.historia    || {}, _mhModoEdicao);
+  renderCamposPerfil(camposGuias,     'mh-grid-guias',       p.guias       || {}, _mhModoEdicao);
+
+  // Madrinha tem seletor próprio (fora de camposHistoria genérico) — alterna
+  // entre o texto simples (leitura) e o select (edição)
+  const madrinhaView = document.getElementById('mh-madrinha-visualizacao');
+  const madrinhaEdit = document.getElementById('mh-madrinha-edicao');
+  if (madrinhaView) madrinhaView.style.display = _mhModoEdicao ? 'none' : '';
+  if (madrinhaEdit) madrinhaEdit.style.display = _mhModoEdicao ? '' : 'none';
+  const viewMadrinhaEl = document.getElementById('mh-view-madrinha');
+  if (viewMadrinhaEl) viewMadrinhaEl.textContent = (p.historia || {}).madrinha || '—';
+
+  // quimbanda (só o apronte agora) e cortes/cruzamentos. Cortes e Cruzamentos
+  // recebem a lista já combinada com os campos legados (corte_1, cruz_conga,
+  // cruz_mata/praia/rio/pedreira) — se a ficha for salva, esses campos somem e
+  // a info passa a viver só no array, mas nada se perde entre uma coisa e
+  // outra (ver window.obterCortesCombinados)
+  const quimbandaView = document.getElementById('mh-quimbanda-visualizacao');
+  const quimbandaEdit = document.getElementById('mh-quimbanda-edicao');
+  if (quimbandaView) quimbandaView.style.display = _mhModoEdicao ? 'none' : '';
+  if (quimbandaEdit) quimbandaEdit.style.display = _mhModoEdicao ? '' : 'none';
+  if (_mhModoEdicao) {
+    mhRenderQuimbanda(p.historia || {});
+  } else {
+    mhRenderQuimbandaVisualizacao(p.historia || {});
   }
-
-  // fichas
-  renderCamposPerfil(camposHistoria,  'mh-grid-historia',    p.historia    || {}, true);
-  renderCamposPerfil(camposGuias,     'mh-grid-guias',       p.guias       || {}, true);
-
-  // quimbanda (só o apronte agora) e cortes/cruzamentos — sempre em modo edição, já que este modal É
-  // o editar. Cortes e Cruzamentos recebem a lista já combinada com os campos legados (corte_1,
-  // cruz_conga, cruz_mata/praia/rio/pedreira) — se a ficha for salva, esses campos somem e a info
-  // passa a viver só no array, mas nada se perde entre uma coisa e outra (ver window.obterCortesCombinados)
-  mhRenderQuimbanda(p.historia || {});
-  mhRenderCortes(window.obterCortesCombinados(p), true);
-  mhRenderCruzamentosExtras(window.obterCruzamentosCombinados(p), true);
+  mhRenderCortes(window.obterCortesCombinados(p), _mhModoEdicao);
+  mhRenderCruzamentosExtras(window.obterCruzamentosCombinados(p), _mhModoEdicao);
   // busca o catálogo de datas de corte/cruzamento da casa (lista fixa + agenda) em
   // paralelo, sem travar o resto da renderização — assim que chegar, re-renderiza só
   // essas duas listas de novo, agora com as opções de data prontas pra escolher.
   // só mostra datas depois da entrada dela na casa, senão não faz sentido pra ela
   _mhDataEntrada = (p.historia && p.historia.data_entrada) || '';
-  mhCarregarCatalogo();
-  mhRenderGuiasExtras(p.guiasExtras || [], true);
-  mhRenderPontosRiscados(p.pontosRiscados || [], true);
+  if (_mhModoEdicao) mhCarregarCatalogo();
+  mhRenderGuiasExtras(p.guiasExtras || [], _mhModoEdicao);
+  mhRenderPontosRiscados(p.pontosRiscados || [], _mhModoEdicao);
 
-  // descrição e observações — sempre visíveis e prontas pra editar
-  const descricaoEl = document.getElementById('sh-edit-descricao');
-  if (descricaoEl) descricaoEl.value = (p.historia?.descricao || '').trim();
-  const notasEl = document.getElementById('sh-edit-notas');
-  if (notasEl) notasEl.value = (p.notas || '').trim();
+  // descrição e observações — alterna entre texto simples (leitura) e os
+  // dois textareas (edição)
+  const shView = document.getElementById('sh-visualizacao');
+  const shEdit = document.getElementById('sh-form-edicao');
+  if (shView) shView.style.display = _mhModoEdicao ? 'none' : '';
+  if (shEdit) shEdit.style.display = _mhModoEdicao ? '' : 'none';
+  if (_mhModoEdicao) {
+    const descricaoEl = document.getElementById('sh-edit-descricao');
+    if (descricaoEl) descricaoEl.value = (p.historia?.descricao || '').trim();
+    const notasEl = document.getElementById('sh-edit-notas');
+    if (notasEl) notasEl.value = (p.notas || '').trim();
+  } else {
+    const viewDescricaoEl = document.getElementById('sh-view-descricao');
+    if (viewDescricaoEl) viewDescricaoEl.textContent = (p.historia?.descricao || '').trim() || '—';
+    const viewNotasEl = document.getElementById('sh-view-notas');
+    if (viewNotasEl) viewNotasEl.textContent = (p.notas || '').trim() || '—';
+  }
 }
 
 // filtro de grupos da linha do tempo — guarda o estado e os últimos dados por elemento,
@@ -25416,12 +25474,18 @@ window.salvarSuaHistoria = async function() {
       } else {
         perfilData = payload;
       }
-      // volta modo leitura e atualiza tudo
+      // atualiza os campos (ainda em modo edição, pra mostrar o "✦ Salvo!") e,
+      // depois de um instante, volta sozinho pro modo leitura
       renderMinhaHistoria(payload, emSimulacao ? window._simUsuario : currentUser);
       popularSelectMadrinha('mh-edit-madrinha', (payload.historia || {}).madrinha);
       window.renderDashPessoal?.(payload, emSimulacao ? window._simUsuario : currentUser);
       const ok = document.getElementById('sh-msg-ok');
-      if (ok) { ok.style.display = 'block'; setTimeout(() => ok.style.display = 'none', 3000); }
+      if (ok) ok.style.display = 'block';
+      setTimeout(() => {
+        if (ok) ok.style.display = 'none';
+        _mhModoEdicao = false;
+        renderMinhaHistoria(payload, emSimulacao ? window._simUsuario : currentUser);
+      }, 1200);
     } else {
       alert('Erro ao salvar: ' + (data.error || 'motivo desconhecido'));
     }
@@ -25696,6 +25760,25 @@ function mhRenderQuimbanda(hist) {
   setIfExists('mh-edit-apronte', hist.apronte);
   setIfExists('mh-edit-apronte_galinhas', hist.apronte_galinhas);
   setIfExists('mh-edit-apronte_galos', hist.apronte_galos);
+}
+
+// modo leitura do Apronte — mesmos três campos de mhRenderQuimbanda, só que
+// em texto simples (ver renderCamposPerfil pro mesmo padrão de leitura/edição)
+function mhRenderQuimbandaVisualizacao(hist) {
+  hist = hist || {};
+  const grid = document.getElementById('mh-quimbanda-visualizacao');
+  if (!grid) return;
+  const campos = [
+    { label: 'Apronte', valor: hist.apronte ? fmtData(hist.apronte) : '' },
+    { label: 'Galinhas', valor: hist.apronte_galinhas || '' },
+    { label: 'Galos', valor: hist.apronte_galos || '' },
+  ];
+  grid.innerHTML = campos.map(c => `
+    <div class="perfil-field">
+      <label>${c.label}</label>
+      <div class="valor">${c.valor || '—'}</div>
+    </div>
+  `).join('');
 }
 
 // ── CORTES ──
