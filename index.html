@@ -470,6 +470,13 @@ footer{
   color:rgba(255,255,255,.92);line-height:1.5;margin-bottom:18px;
 }
 .dash-frase strong{font-style:normal;font-weight:600;color:#fff}
+/* versão compacta do card de perfil — menos respiro, card menor */
+.dash-card-compacto{padding:18px 20px 16px;margin-bottom:14px}
+.dash-card-compacto .dash-top{gap:12px;margin-bottom:10px}
+.dash-card-compacto .dash-avatar{width:48px;height:48px;font-size:1.3rem}
+.dash-card-compacto .dash-nome{font-size:1.15rem}
+.dash-card-compacto .dash-selo{padding:2px 9px;font-size:.56rem;margin-top:3px}
+.dash-card-compacto .dash-frase{font-size:.92rem;margin-bottom:10px}
 
 /* progresso 7 anos dentro do card */
 .dash-progresso{position:relative;margin-top:18px}
@@ -531,30 +538,24 @@ footer{
   color:rgba(196,90,30,.55);margin:24px 0 12px;display:flex;align-items:center;gap:10px;
 }
 .dash-section-title::after{content:'';flex:1;height:1px;background:rgba(196,90,30,.13)}
-.dash-section-title.dash-toggle{cursor:pointer;user-select:none;transition:color .15s}
-.dash-section-title.dash-toggle:hover{color:rgba(196,90,30,.85)}
-.dash-toggle-arrow{display:inline-block;transition:transform .2s;font-size:.7rem}
-.dash-section-title.dash-toggle.aberto .dash-toggle-arrow{transform:rotate(90deg)}
-.dash-badges-grid.dash-collapsible{animation:dashExpandir .25s ease}
-@keyframes dashExpandir{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 
 /* badges de conquista */
-.dash-badges-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.dash-badges-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
 .dash-badge{
-  background:var(--surface);border:1px solid var(--border);border-radius:14px;
-  padding:14px 10px 12px;text-align:center;backdrop-filter:blur(4px);
+  background:var(--surface);border:1px solid var(--border);border-radius:11px;
+  padding:9px 6px 8px;text-align:center;backdrop-filter:blur(4px);
   transition:transform .2s,box-shadow .2s;cursor:default;
 }
 .dash-badge.unlocked:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(180,60,90,.12)}
 .dash-badge-icon{
-  width:42px;height:42px;border-radius:50%;margin:0 auto 8px;
-  display:flex;align-items:center;justify-content:center;font-size:1.25rem;
+  width:30px;height:30px;border-radius:50%;margin:0 auto 5px;
+  display:flex;align-items:center;justify-content:center;font-size:.95rem;
 }
 .dash-badge.locked{opacity:.42}
 .dash-badge.locked .dash-badge-icon{background:rgba(46,26,14,.06);filter:grayscale(1)}
-.dash-badge-name{font-family:'Cinzel',serif;font-size:.58rem;font-weight:600;letter-spacing:.03em;color:var(--text);line-height:1.25}
-.dash-badge-sub{font-family:'Crimson Pro',Georgia,serif;font-size:.68rem;color:var(--text-dim);font-style:italic;margin-top:2px;line-height:1.2}
-.dash-badge-data{font-family:'DM Sans',sans-serif;font-size:.6rem;color:var(--text-dim);margin-top:4px}
+.dash-badge-name{font-family:'Cinzel',serif;font-size:.52rem;font-weight:600;letter-spacing:.02em;color:var(--text);line-height:1.2}
+.dash-badge-sub{font-family:'Crimson Pro',Georgia,serif;font-size:.6rem;color:var(--text-dim);font-style:italic;margin-top:1px;line-height:1.15}
+.dash-badge-data{font-family:'DM Sans',sans-serif;font-size:.54rem;color:var(--text-dim);margin-top:2px}
 
 /* timeline embutida no dashboard */
 .dash-timeline-wrap{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px 18px;backdrop-filter:blur(4px);margin-top:24px}
@@ -2289,8 +2290,16 @@ input.pg-cel-input[type=number]{min-width:60px}
 
   <!-- DASHBOARD PESSOAL — visível para quem está logada -->
   <div id="dash-pessoal" class="dash-wrap" style="display:none">
-    <div class="dash-card">
-      <div class="dash-eyebrow">Terreiro Bolhas de Luz</div>
+    <!-- PERGUNTA DO DIA — mesma pergunta pra todo mundo, uma vez por dia -->
+    <div id="qd-card">
+      <div class="qd-eyebrow">🌟 Pergunta do Dia</div>
+      <div class="qd-cat" id="qd-cat"></div>
+      <div class="qd-pergunta" id="qd-pergunta"></div>
+      <div class="qd-opcoes" id="qd-opcoes"></div>
+      <div class="qd-feedback" id="qd-feedback"></div>
+    </div>
+
+    <div class="dash-card dash-card-compacto">
       <div class="dash-top">
         <div class="dash-avatar" id="dash-avatar">👤</div>
         <div>
@@ -2311,19 +2320,6 @@ input.pg-cel-input[type=number]{min-width:60px}
         <div style="margin-top:6px;font-family:'Crimson Pro',Georgia,serif;font-size:.74rem;font-style:italic;color:rgba(255,255,255,.75)" id="dash-progresso-msg"></div>
         <button onclick="abrirLinhaDoTempoModal()" style="margin-top:10px;background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:20px;padding:6px 16px;font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.06em;cursor:pointer;transition:background .15s">Ver minha linha do tempo →</button>
       </div>
-    </div>
-
-    <!-- NAVEGAÇÃO DO PERFIL (reforma) — botões fixos, lista e banners condicionais;
-         preenchido por renderPerfilNav(), chamado no fim de renderDashPessoal() -->
-    <div id="pf-nav-wrap"></div>
-
-    <!-- PERGUNTA DO DIA — mesma pergunta pra todo mundo, uma vez por dia -->
-    <div id="qd-card">
-      <div class="qd-eyebrow">🌟 Pergunta do Dia</div>
-      <div class="qd-cat" id="qd-cat"></div>
-      <div class="qd-pergunta" id="qd-pergunta"></div>
-      <div class="qd-opcoes" id="qd-opcoes"></div>
-      <div class="qd-feedback" id="qd-feedback"></div>
     </div>
 
     <div id="dash-mini-cards" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
@@ -2357,21 +2353,25 @@ input.pg-cel-input[type=number]{min-width:60px}
       </a>
     </div>
 
-    <!-- CONQUISTAS — badges desbloqueáveis, em seções expansíveis pra economizar espaço -->
-    <div class="dash-section-title dash-toggle" onclick="dashToggleSecao(this)"><span class="dash-toggle-arrow">▸</span> Guias e Guardiões</div>
-    <div class="dash-badges-grid dash-collapsible" id="dash-badges-guias" style="display:none"></div>
+    <!-- NAVEGAÇÃO DO PERFIL (reforma) — botões fixos, lista e banners condicionais;
+         preenchido por renderPerfilNav(), chamado no fim de renderDashPessoal() -->
+    <div id="pf-nav-wrap"></div>
 
-    <div class="dash-section-title dash-toggle" onclick="dashToggleSecao(this)"><span class="dash-toggle-arrow">▸</span> Marcos da Jornada</div>
-    <div class="dash-badges-grid dash-collapsible" id="dash-badges-historia" style="display:none"></div>
+    <!-- CONQUISTAS — badges desbloqueáveis, sempre visíveis (sem precisar expandir) -->
+    <div class="dash-section-title">Guias e Guardiões</div>
+    <div class="dash-badges-grid" id="dash-badges-guias"></div>
 
-    <div class="dash-section-title dash-toggle" onclick="dashToggleSecao(this)"><span class="dash-toggle-arrow">▸</span> Quimbanda</div>
-    <div class="dash-badges-grid dash-collapsible" id="dash-badges-quimbanda" style="display:none"></div>
+    <div class="dash-section-title">Marcos da Jornada</div>
+    <div class="dash-badges-grid" id="dash-badges-historia"></div>
 
-    <div class="dash-section-title dash-toggle" onclick="dashToggleSecao(this)"><span class="dash-toggle-arrow">▸</span> Cruzamentos e Axés</div>
-    <div class="dash-badges-grid dash-collapsible" id="dash-badges-cruz" style="display:none"></div>
+    <div class="dash-section-title">Quimbanda</div>
+    <div class="dash-badges-grid" id="dash-badges-quimbanda"></div>
 
-    <div class="dash-section-title dash-toggle" onclick="dashToggleSecao(this)"><span class="dash-toggle-arrow">▸</span> Pontos Riscados</div>
-    <div class="dash-badges-grid dash-collapsible" id="dash-pontos-riscados" style="display:none"></div>
+    <div class="dash-section-title">Cruzamentos e Axés</div>
+    <div class="dash-badges-grid" id="dash-badges-cruz"></div>
+
+    <div class="dash-section-title">Pontos Riscados</div>
+    <div class="dash-badges-grid" id="dash-pontos-riscados"></div>
 
     <div style="text-align:center;margin-top:22px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       <button class="btn-rosa" style="cursor:pointer" onclick="abrirRetrospectiva()">✦ Minha Retrospectiva</button>
@@ -6371,17 +6371,18 @@ function pfUrlMeusPagamentos() {
   return email ? '/meus-pagamentos.html?simular=' + encodeURIComponent(email) : '/meus-pagamentos.html';
 }
 
+// sem botão "Início" aqui — essa navegação só aparece dentro da própria
+// tela de Início (ver pf-nav-wrap/pf-nav-wrap-visitante), então um link de
+// volta pra onde já se está seria redundante
 function pfBotoesFixos(grupoUsuario, ehAdmin) {
   if (grupoUsuario === 'visitante') {
     const botoesVisitante = [
-      { icone: '🏠', label: 'Início', onclick: 'pfIrParaInicio()' },
       { icone: '📅', label: 'Calendário', onclick: "showPage('calendario')" },
     ];
     if (ehAdmin) botoesVisitante.push({ icone: '⚙️', label: 'Painel Admin', onclick: "showPage('admin')" });
     return botoesVisitante;
   }
   const botoes = [
-    { icone: '🏠', label: 'Início', onclick: 'pfIrParaInicio()' },
     { icone: '🌸', label: 'Meu Perfil', onclick: 'showSuaHistoria()' },
     { icone: '📅', label: 'Calendário', onclick: "showPage('calendario')" },
     ehAdmin
@@ -6465,12 +6466,6 @@ async function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
     </a>`).join('')}</div>`;
   alvo.insertAdjacentHTML('afterbegin', bannersHtml);
 }
-
-function pfIrParaInicio() {
-  showPage('inicio');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-window.pfIrParaInicio = pfIrParaInicio;
 
 // ── RENDERIZAR CARDS ──
 function widgetTile(item, onclickAttr, descFallback) {
@@ -24266,14 +24261,6 @@ async function retroGerarImagem() {
 }
 window.retroGerarImagem = retroGerarImagem;
 
-window.dashToggleSecao = function(tituloEl) {
-  const grid = tituloEl.nextElementSibling;
-  if (!grid) return;
-  const abrindo = grid.style.display === 'none';
-  grid.style.display = abrindo ? 'grid' : 'none';
-  tituloEl.classList.toggle('aberto', abrindo);
-}
-
 
 // ══════════════════════════════════════════════════════════════
 // PERGUNTA DO DIA + BADGE DO QUIZ — usa o mesmo banco de perguntas
@@ -24514,22 +24501,6 @@ function renderDashPessoal(p, user) {
     const u = window._getCurrentUser && window._getCurrentUser();
     return souAdminAtivo(u) && _modoSimulacao === null;
   })();
-  let btnEditarFrase = document.getElementById('dash-frase-edit-btn');
-  if (ehAdminAtual) {
-    if (!btnEditarFrase) {
-      btnEditarFrase = document.createElement('button');
-      btnEditarFrase.id = 'dash-frase-edit-btn';
-      btnEditarFrase.type = 'button';
-      btnEditarFrase.textContent = '✎ Editar frase';
-      btnEditarFrase.style.cssText = 'position:relative;display:inline-block;margin-top:4px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:14px;color:#fff;font-family:\'Cinzel\',serif;font-size:.52rem;letter-spacing:.06em;padding:4px 10px;cursor:pointer';
-      fraseEl.insertAdjacentElement('afterend', btnEditarFrase);
-    }
-    btnEditarFrase.onclick = () => dashEditarFrase(p.email || user.email, fraseEl.textContent);
-    btnEditarFrase.style.display = '';
-  } else if (btnEditarFrase) {
-    btnEditarFrase.style.display = 'none';
-  }
-
   // listas já combinadas com os campos legados (corte_1, cruz_conga, cruz_mata/praia/rio/pedreira)
   const cortesCombinados = window.obterCortesCombinados(p);
   const cruzCombinados = window.obterCruzamentosCombinados(p);
@@ -25112,30 +25083,6 @@ window.abrirInfoJogoCartas = function() {
 window.fecharInfoJogoCartas = function() {
   document.getElementById('jogo-cartas-overlay').classList.remove('open');
 }
-window.dashEditarFrase = async function(email, fraseAtual) {
-  if (!email) return;
-  const nova = prompt('Frase de destaque para esta filha (deixe em branco para voltar à frase automática):', fraseAtual || '');
-  if (nova === null) return; // cancelou
-  try {
-    const res = await fetch(`/api/perfil?email=${encodeURIComponent(email)}`, { headers: {'X-Admin-Password':'admin'} });
-    const perfil = await res.json();
-    perfil.fraseDestaque = nova.trim();
-    await fetch('/api/perfil', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
-      body: JSON.stringify({ ...perfil, email, solicitacao: 'Frase de destaque editada pelo admin' })
-    });
-    showToast?.('Frase atualizada! ✨');
-    // se for o próprio perfil sendo visualizado agora, atualiza na hora
-    if (window._getCurrentUser?.()?.email === email) {
-      perfilData.fraseDestaque = perfil.fraseDestaque;
-      window.renderDashPessoal?.(perfilData, currentUser);
-    }
-  } catch(e) {
-    alert('Erro ao salvar a frase.');
-  }
-};
-
 window.toggleTimelineItem = async function(key) {
   if (!currentUser) return;
   const { perfilBase, emailAlvo, emSimulacao } = alvoSalvarPerfil();
