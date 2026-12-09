@@ -508,6 +508,8 @@ footer{
 .pf-lista-icon{font-size:1.05rem;flex-shrink:0;width:22px;text-align:center}
 .pf-lista-label{flex:1;font-family:'DM Sans',sans-serif;font-size:.86rem;color:var(--text);font-weight:500}
 .pf-lista-seta{color:var(--rosa);font-size:.9rem;flex-shrink:0}
+.pf-grupo-titulo{--pf-grupo-cor:var(--rosa);display:flex;align-items:center;gap:7px;font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);margin:0 2px 8px}
+.pf-grupo-titulo::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--pf-grupo-cor);flex-shrink:0}
 
 /* ── dashboard simplificado de VISITANTE — próxima sessão em destaque (dentro
    do dash-card rosa) + cartões grandes de "primeiros passos", sem nada de
@@ -5726,7 +5728,10 @@ async function pwaInscreverPush() {
         <div class="admin-cfg-modal-body">
           <p style="font-family:'Crimson Pro',serif;font-size:.82rem;font-style:italic;color:var(--text-dim);margin-bottom:12px">Controla a seção inteira — vale pra todos os itens dela (um item só aparece se a seção E o item permitirem).</p>
           <div class="admin-cfg-rotulo">Visível a partir de:</div>
-          <select id="cfgsec-nivel" class="admin-move-section" style="width:100%;max-width:none" onchange="cfgSecaoSetNivel(this.value)"></select>
+          <select id="cfgsec-nivel" class="admin-move-section" style="width:100%;max-width:none;margin-bottom:14px" onchange="cfgSecaoSetNivel(this.value)"></select>
+
+          <div class="admin-cfg-rotulo">Cor da seção (aparece na lista do site):</div>
+          <div id="cfgsec-cores" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px"></div>
         </div>
       </div>
     </div>
@@ -6393,19 +6398,22 @@ function pfBotoesFixos(grupoUsuario, ehAdmin) {
   return botoes;
 }
 
+// retorna os itens já agrupados por seção (preserva a organização que a
+// própria Anna monta em "Menu do Site" — antes essa função devolvia tudo
+// misturado numa lista só, achatando o agrupamento)
 function pfListaSecundaria(grupoUsuario, ehAdmin) {
   if (!menuData) return [];
-  const itens = [];
+  const grupos = [];
   menuData.sections.forEach(sec => {
     if (!nivelVisivel(nivelMinimoDeItemLegado(sec), grupoUsuario)) return;
-    sec.items.forEach(item => {
-      if (item.showMenu === false) return;
-      if (PF_IDS_BOTOES_FIXOS.has(item.id) || PF_IDS_BANNER.has(item.id)) return;
-      if (!nivelVisivel(nivelMinimoDeItemLegado(item), grupoUsuario)) return;
-      itens.push(item);
+    const itens = sec.items.filter(item => {
+      if (item.showMenu === false) return false;
+      if (PF_IDS_BOTOES_FIXOS.has(item.id) || PF_IDS_BANNER.has(item.id)) return false;
+      return nivelVisivel(nivelMinimoDeItemLegado(item), grupoUsuario);
     });
+    if (itens.length) grupos.push({ label: sec.label, cor: sec.cor || '', itens });
   });
-  return itens;
+  return grupos;
 }
 
 // busca se tem camiseta/rifa ativa agora — só então aparece o banner; chamadas
@@ -6436,7 +6444,7 @@ async function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
   // mesmo numa tela simplificada (ex.: visitante cujo perfil ainda não virou
   // filha da casa) — os botões fixos continuam no grupo literal do perfil,
   // só a lista de itens usa o nível de admin
-  const itens = pfListaSecundaria(ehAdmin ? 'admin' : grupoUsuario, ehAdmin);
+  const grupos = pfListaSecundaria(ehAdmin ? 'admin' : grupoUsuario, ehAdmin);
 
   const gridHtml = `<div class="pf-grid">${botoes.map(b => `
     <a href="#" class="pf-btn" onclick="${b.onclick};return false">
@@ -6444,14 +6452,20 @@ async function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
       <span class="pf-btn-label">${b.label}</span>
     </a>`).join('')}</div>`;
 
-  const listaHtml = itens.length ? `<div class="pf-lista">${itens.map(item => {
-    const { icone, texto } = drawerIconeLabel(item);
-    return `<a href="#" class="pf-lista-item" onclick="${pfOnclickParaItem(item)};return false">
-      <span class="pf-lista-icon">${icone}</span>
-      <span class="pf-lista-label">${texto}</span>
-      <span class="pf-lista-seta">→</span>
-    </a>`;
-  }).join('')}</div>` : '';
+  // cada seção do Menu do Site vira um grupo com cabeçalho na lista — antes
+  // tudo vinha misturado numa lista só, sem nenhuma separação visual
+  const listaHtml = grupos.length ? grupos.map(g => `
+    <div class="pf-grupo">
+      <div class="pf-grupo-titulo"${g.cor ? ` style="--pf-grupo-cor:${g.cor}"` : ''}>${calEsc(g.label)}</div>
+      <div class="pf-lista">${g.itens.map(item => {
+        const { icone, texto } = drawerIconeLabel(item);
+        return `<a href="#" class="pf-lista-item" onclick="${pfOnclickParaItem(item)};return false">
+          <span class="pf-lista-icon">${icone}</span>
+          <span class="pf-lista-label">${texto}</span>
+          <span class="pf-lista-seta">→</span>
+        </a>`;
+      }).join('')}</div>
+    </div>`).join('') : '';
 
   // banners pintam por cima do que já tiver, chegando um pouco depois (são 2
   // chamadas de rede) — não trava a renderização do resto, que é instantânea
@@ -6903,6 +6917,7 @@ function renderAdminPanel() {
           <button class="admin-move-btn" onclick="moveSection(${si},1)" ${si===menuData.sections.length-1?'disabled':''} title="Mover seção para baixo">▼</button>
         </div>
         <button class="admin-collapse-btn" onclick="toggleSecaoColapsada('${sec.id}')" title="${colapsada ? 'Expandir seção' : 'Minimizar seção'}">${colapsada ? '▸' : '▾'}</button>
+        <span style="width:10px;height:10px;border-radius:50%;flex-shrink:0;background:${sec.cor || 'var(--rosa)'}" title="Cor da seção — ajustar no ⚙"></span>
         <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;">
           <input type="text" value="${sec.label}"
             style="font-family:'Cinzel',serif;font-size:.7rem;font-weight:600;letter-spacing:.06em;color:var(--terra);background:transparent;border:none;border-bottom:1px dashed transparent;outline:none;flex:1;min-width:0;transition:border-color .16s;"
@@ -7103,6 +7118,19 @@ function fecharConfigSecao() {
   _cfgSecaoSi = null;
   document.body.style.overflow = '';
 }
+// paleta fixa (mesma lógica de cor-por-linha-de-trabalho do calendário) —
+// mantém as seções do menu visualmente distintas sem precisar de um campo
+// de cor livre (mais fácil de escolher, sempre combina com o resto do site)
+const CFGSEC_PALETA_CORES = [
+  { nome: 'Rosa (padrão)', cor: '' },
+  { nome: 'Azul', cor: '#2f6fb3' },
+  { nome: 'Verde', cor: '#3f8f4f' },
+  { nome: 'Âmbar', cor: '#d98a1f' },
+  { nome: 'Vermelho', cor: '#c0392b' },
+  { nome: 'Roxo', cor: '#8a4fa0' },
+  { nome: 'Verde-água', cor: '#3f8f8f' },
+  { nome: 'Cinza', cor: '#6a6a6a' },
+];
 function cfgSecaoRefresh() {
   if (_cfgSecaoSi === null) return;
   const sec = menuData.sections[_cfgSecaoSi];
@@ -7112,12 +7140,25 @@ function cfgSecaoRefresh() {
   document.getElementById('cfgsec-nivel').innerHTML = NIVEL_ORDEM.map(n =>
     `<option value="${n}" ${n === nivel ? 'selected' : ''}>${NIVEL_LABELS[n]}</option>`
   ).join('');
+  const corAtual = sec.cor || '';
+  document.getElementById('cfgsec-cores').innerHTML = CFGSEC_PALETA_CORES.map(c => `
+    <button type="button" onclick="cfgSecaoSetCor('${c.cor}')" title="${c.nome}"
+      style="width:28px;height:28px;border-radius:50%;cursor:pointer;background:${c.cor || 'var(--rosa)'};
+      border:2px solid ${c.cor === corAtual ? 'var(--text)' : 'transparent'};box-shadow:0 1px 4px rgba(0,0,0,.15)"></button>
+  `).join('');
 }
 function cfgSecaoSetNivel(nivel) {
   const sec = menuData.sections[_cfgSecaoSi];
   sec.nivelMinimo = nivel;
   delete sec.grupos; delete sec.adminOnly;
   renderAdminPanel(); renderDrawer(); renderCards();
+  agendarSalvarMenu();
+  cfgSecaoRefresh();
+}
+function cfgSecaoSetCor(cor) {
+  const sec = menuData.sections[_cfgSecaoSi];
+  if (cor) sec.cor = cor; else delete sec.cor;
+  renderAdminPanel();
   agendarSalvarMenu();
   cfgSecaoRefresh();
 }
