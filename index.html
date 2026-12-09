@@ -488,14 +488,6 @@ footer{
    condicionais, no lugar do antigo menu/drawer (#menu-hint) pra quem já logou.
    body.pf-nav-ativa esconde o #menu-hint de verdade em atualizarVisibilidadeMenuHint() ── */
 #pf-nav-wrap{margin-bottom:18px}
-.pf-banners{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
-.pf-banner{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,#fff5f7,#ffe3ea);border:1.5px solid var(--rosa-border);border-radius:14px;padding:12px 16px;text-decoration:none;transition:transform .15s;box-shadow:0 2px 12px rgba(196,57,107,.1)}
-.pf-banner:hover{transform:translateY(-1px)}
-.pf-banner-icon{font-size:1.4rem;flex-shrink:0}
-.pf-banner-txt{flex:1;line-height:1.35}
-.pf-banner-titulo{display:block;font-family:'Cinzel',serif;font-size:.66rem;letter-spacing:.04em;color:var(--rosa);font-weight:700}
-.pf-banner-sub{display:block;font-family:'Crimson Pro',serif;font-size:.84rem;font-style:italic;color:var(--text-dim)}
-.pf-banner-seta{font-size:1rem;color:var(--rosa);flex-shrink:0}
 .pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
 .pf-btn{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px;text-decoration:none;transition:all .15s;box-shadow:0 2px 10px rgba(196,57,107,.06)}
 .pf-btn:hover{border-color:var(--rosa-border);transform:translateY(-1px)}
@@ -6352,7 +6344,6 @@ async function abrirComHandoff(url, target) {
 // o mesmo menuData e grupoVisivel() que o Menu do Site (admin) já configura —
 // ajustar quem vê cada item continua sendo feito por lá, sem sistema novo.
 const PF_IDS_BOTOES_FIXOS = new Set(['inicio', 'historia', 'calendario', 'sessoes', 'tesouraria']);
-const PF_IDS_BANNER = new Set(['camiseta', 'rifa']);
 
 function pfOnclickParaItem(item) {
   if (item.id === 'apoie') return `showPage('apoie')`;
@@ -6412,7 +6403,7 @@ function pfListaSecundaria(grupoUsuario, ehAdmin) {
     if (!nivelVisivel(nivelMinimoDeItemLegado(sec), grupoUsuario)) return;
     const itens = sec.items.filter(item => {
       if (item.showMenu === false) return false;
-      if (PF_IDS_BOTOES_FIXOS.has(item.id) || PF_IDS_BANNER.has(item.id)) return false;
+      if (PF_IDS_BOTOES_FIXOS.has(item.id)) return false;
       return nivelVisivel(nivelMinimoDeItemLegado(item), grupoUsuario);
     });
     if (itens.length) grupos.push({ label: sec.label, cor: sec.cor || '', itens });
@@ -6420,26 +6411,7 @@ function pfListaSecundaria(grupoUsuario, ehAdmin) {
   return grupos;
 }
 
-// busca se tem camiseta/rifa ativa agora — só então aparece o banner; chamadas
-// públicas (sem senha), igual ao resto do site já consulta esses endpoints
-async function pfBuscarBanners() {
-  const banners = [];
-  try {
-    const [camiseta, rifa] = await Promise.all([
-      fetch('/api/camiseta').then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch('/api/rifa').then(r => r.ok ? r.json() : null).catch(() => null),
-    ]);
-    if (camiseta && camiseta.titulo) {
-      banners.push({ icone: '🎽', titulo: 'Camiseta à venda', sub: camiseta.titulo + ' — toque pra ver', onclick: "showPage('camiseta')" });
-    }
-    if (rifa && rifa.titulo) {
-      banners.push({ icone: '🎟️', titulo: 'Rifa ativa agora!', sub: rifa.titulo + ' — toque pra ver', onclick: "showPage('rifa')" });
-    }
-  } catch {}
-  return banners;
-}
-
-async function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
+function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
   const alvo = document.getElementById(containerId);
   if (!alvo) return;
 
@@ -6474,15 +6446,6 @@ async function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
   // banners pintam por cima do que já tiver, chegando um pouco depois (são 2
   // chamadas de rede) — não trava a renderização do resto, que é instantânea
   alvo.innerHTML = gridHtml + listaHtml;
-  const banners = await pfBuscarBanners();
-  if (!banners.length) return;
-  const bannersHtml = `<div class="pf-banners">${banners.map(b => `
-    <a href="#" class="pf-banner" onclick="${b.onclick};return false">
-      <span class="pf-banner-icon">${b.icone}</span>
-      <span class="pf-banner-txt"><span class="pf-banner-titulo">${b.titulo}</span><span class="pf-banner-sub">${b.sub}</span></span>
-      <span class="pf-banner-seta">→</span>
-    </a>`).join('')}</div>`;
-  alvo.insertAdjacentHTML('afterbegin', bannersHtml);
 }
 
 // ── RENDERIZAR CARDS ──
