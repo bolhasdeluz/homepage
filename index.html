@@ -2288,6 +2288,19 @@ input.pg-cel-input[type=number]{min-width:60px}
 
   <!-- DASHBOARD PESSOAL — visível para quem está logada -->
   <div id="dash-pessoal" class="dash-wrap" style="display:none">
+    <!-- ATALHO ADMIN — só pra admin de verdade (nunca em "ver como"); colado
+         acima da Pergunta do Dia pra não precisar rolar a tela toda até achar -->
+    <div id="dash-admin-quick" class="pf-grid" style="display:none;margin-bottom:16px">
+      <a href="#" class="pf-btn" onclick="window.open('/tesouraria.html','_self');return false">
+        <span class="pf-btn-icon">💰</span>
+        <span class="pf-btn-label">Financeiro</span>
+      </a>
+      <a href="#" class="pf-btn" onclick="showPage('admin');return false">
+        <span class="pf-btn-icon">⚙️</span>
+        <span class="pf-btn-label">Painel Admin</span>
+      </a>
+    </div>
+
     <!-- PERGUNTA DO DIA — mesma pergunta pra todo mundo, uma vez por dia -->
     <div id="qd-card">
       <div class="qd-eyebrow">🌟 Pergunta do Dia</div>
@@ -6401,10 +6414,10 @@ function pfBotoesFixos(grupoUsuario, ehAdmin) {
   // próprio card de perfil e no mini-card de Sessão, ficava duplicado.
   // Meus Pagamentos também saiu — virou o mini-card dinâmico "Mensalidade"
   // (mensCarregarBadge), que já mostra se pagou o mês e quanto, sem
-  // precisar abrir a página só pra ver isso
+  // precisar abrir a página só pra ver isso. Financeiro e Painel Admin
+  // saíram daqui também — pra admin, agora ficam coladas no topo, acima
+  // da Pergunta do Dia (ver #dash-admin-quick / renderDashAdminQuickBar)
   const botoes = [];
-  if (ehAdmin) botoes.push({ icone: '💰', label: 'Financeiro', onclick: "window.open('/tesouraria.html','_self')" });
-  if (ehAdmin) botoes.push({ icone: '⚙️', label: 'Painel Admin', onclick: "showPage('admin')" });
   return botoes;
 }
 
@@ -24637,6 +24650,9 @@ function renderDashPessoal(p, user) {
 
   window.pfSetNavAtiva?.(true);
   renderPerfilNav('pf-nav-wrap', ehAdminAtual ? 'admin' : grupoAtual, ehAdminAtual);
+
+  const adminQuickEl = document.getElementById('dash-admin-quick');
+  if (adminQuickEl) adminQuickEl.style.display = ehAdminAtual ? 'grid' : 'none';
 
   wrap.style.display = 'block';
 }
