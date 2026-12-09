@@ -460,6 +460,57 @@ async function carregarTextosInternos(forcarRecarregar) {
   return _textosInternosCache;
 }
 
+// o link compartilhável (/texto/<id>) precisa do id de verdade do KV ao vivo
+// (/api/textos), que o arquivo estático de reserva não tem — só é usado na
+// hora de gerar o link, nunca pra abrir/ler o texto em si, então o modo
+// fallback de leitura continua funcionando mesmo se essa parte falhar
+let _textosLiveCache = null;
+async function resolverIdLive(titulo) {
+  if (!_textosLiveCache) {
+    try {
+      const res = await fetch('/api/textos');
+      _textosLiveCache = await res.json();
+    } catch (e) { _textosLiveCache = []; }
+  }
+  const alvo = normalizarTitulo(titulo);
+  const achado = _textosLiveCache.find(x => normalizarTitulo(x.titulo) === alvo);
+  return achado ? achado.id : null;
+}
+
+let _textoModalAtual = null;
+async function compartilharTextoAberto() {
+  if (!_textoModalAtual) return;
+  const btn = document.getElementById('texto-modal-btn-compartilhar');
+  if (btn) { btn.disabled = true; btn.textContent = 'Gerando link…'; }
+  const idCompleto = await resolverIdLive(_textoModalAtual.titulo);
+  if (!idCompleto) {
+    if (btn) { btn.disabled = false; btn.textContent = '🔗 Compartilhar'; }
+    alert('Não consegui gerar o link agora — tenta de novo em instantes.');
+    return;
+  }
+  const idSemPrefixo = idCompleto.startsWith('texto:') ? idCompleto.slice(6) : idCompleto;
+  const url = `${window.location.origin}/texto/${encodeURIComponent(idSemPrefixo)}`;
+  const corpoPlano = (_textoModalAtual.corpo || '').replace(/\s+/g, ' ').trim();
+  const resumo = corpoPlano.slice(0, 140) + (corpoPlano.length > 140 ? '…' : '');
+  if (btn) { btn.disabled = false; btn.textContent = '🔗 Compartilhar'; }
+
+  if (navigator.share) {
+    try { await navigator.share({ title: _textoModalAtual.titulo, text: resumo, url }); return; }
+    catch (e) { /* cancelou o compartilhar — cai pro copiar abaixo */ }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    if (btn) {
+      const original = btn.textContent;
+      btn.textContent = '✓ Link copiado';
+      setTimeout(() => { btn.textContent = original; }, 2000);
+    }
+  } catch (e) {
+    prompt('Copia o link deste texto:', url);
+  }
+}
+window.compartilharTextoAberto = compartilharTextoAberto;
+
 function normalizarTitulo(s) {
   return String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim();
 }
@@ -478,6 +529,7 @@ async function abrirTextoRelacionado(ti, ri) {
   const overlay = document.getElementById('texto-overlay');
   const conteudo = document.getElementById('texto-modal-conteudo');
   const notaHtml = `<div class="nota"><b>Como se conecta com "${escapeHtml(TEXTOS[ti].titulo)}"</b>${escapeHtml(rel.nota)}</div>`;
+  _textoModalAtual = null;
   conteudo.innerHTML = `${notaHtml}<p class="carregando">Carregando o texto…</p>`;
   overlay.style.display = 'flex';
   document.body.style.overflow = 'hidden';
@@ -496,12 +548,14 @@ async function abrirTextoRelacionado(ti, ri) {
         <button class="retry" onclick="abrirTextoRelacionado(${ti},${ri})">Tentar de novo</button>`;
       return;
     }
+    _textoModalAtual = encontrado;
     const dataFmt = encontrado.data ? new Date(encontrado.data + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
     conteudo.innerHTML = `
       ${notaHtml}
       <h3>${escapeHtml(encontrado.titulo)}</h3>
       ${dataFmt ? `<div class="data">${dataFmt}</div>` : ''}
       <div class="corpo">${formatarCorpo(encontrado.corpo)}</div>
+      <div style="margin-top:18px"><button class="retry" id="texto-modal-btn-compartilhar" onclick="compartilharTextoAberto()">🔗 Compartilhar</button></div>
     `;
   } catch (e) {
     conteudo.innerHTML = `
@@ -515,6 +569,7 @@ window.abrirTextoRelacionado = abrirTextoRelacionado;
 function fecharTextoRelacionado() {
   document.getElementById('texto-overlay').style.display = 'none';
   document.body.style.overflow = '';
+  _textoModalAtual = null;
 }
 window.fecharTextoRelacionado = fecharTextoRelacionado;
 
