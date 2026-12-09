@@ -14287,11 +14287,15 @@ function guiasRenderGrid(lista) {
     return;
   }
 
-  const CARGOS_ORDEM = ['Mãe da Casa','Cacique','Tamoio','Naurú','Cambona','Tamboreiro','Curumim','Visitante',''];
+  // do mais velho pro mais novo de casa (data de entrada) — quem não tem
+  // data registrada fica por último, ordenada por nome entre si
   const ordenada = [...lista].sort((a,b) => {
-    const ia = CARGOS_ORDEM.indexOf(a.cargo||'');
-    const ib = CARGOS_ORDEM.indexOf(b.cargo||'');
-    return (ia<0?99:ia) - (ib<0?99:ib) || (a.nome||'').localeCompare(b.nome||'');
+    const da = a.historia?.data_entrada || '';
+    const db = b.historia?.data_entrada || '';
+    if (da && db) return da.localeCompare(db);
+    if (da && !db) return -1;
+    if (!da && db) return 1;
+    return (a.nome||'').localeCompare(b.nome||'');
   });
 
   grid.innerHTML = ordenada.map((p,i) => {
