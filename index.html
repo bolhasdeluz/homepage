@@ -2351,6 +2351,13 @@ input.pg-cel-input[type=number]{min-width:60px}
           <span class="mh-mini-val" id="dash-mini-quiz">—</span>
         </span>
       </a>
+      <a href="#" onclick="window.open(pfUrlMeusPagamentos(),'_self');return false" class="mh-mini-card" id="dash-mini-mensalidade-card" style="display:none">
+        <span class="mh-mini-icon">💰</span>
+        <span class="mh-mini-txt">
+          <span class="mh-mini-label">Mensalidade</span>
+          <span class="mh-mini-val" id="dash-mini-mensalidade">—</span>
+        </span>
+      </a>
     </div>
 
     <!-- NAVEGAÇÃO DO PERFIL (reforma) — botões fixos, lista e banners condicionais;
@@ -6390,13 +6397,13 @@ function pfBotoesFixos(grupoUsuario, ehAdmin) {
     if (ehAdmin) botoesVisitante.push({ icone: '⚙️', label: 'Painel Admin', onclick: "showPage('admin')" });
     return botoesVisitante;
   }
-  const botoes = [
-    // Meu Perfil e Calendário saíram daqui — já viraram atalhos diretos no
-    // próprio card de perfil e no mini-card de Sessão, ficava duplicado
-    ehAdmin
-      ? { icone: '💰', label: 'Financeiro', onclick: "window.open('/tesouraria.html','_self')" }
-      : { icone: '💰', label: 'Meus Pagamentos', onclick: `window.open('${pfUrlMeusPagamentos()}','_self')` },
-  ];
+  // Meu Perfil e Calendário saíram daqui — já viraram atalhos diretos no
+  // próprio card de perfil e no mini-card de Sessão, ficava duplicado.
+  // Meus Pagamentos também saiu — virou o mini-card dinâmico "Mensalidade"
+  // (mensCarregarBadge), que já mostra se pagou o mês e quanto, sem
+  // precisar abrir a página só pra ver isso
+  const botoes = [];
+  if (ehAdmin) botoes.push({ icone: '💰', label: 'Financeiro', onclick: "window.open('/tesouraria.html','_self')" });
   if (ehAdmin) botoes.push({ icone: '⚙️', label: 'Painel Admin', onclick: "showPage('admin')" });
   return botoes;
 }
@@ -6430,11 +6437,11 @@ function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
   // só a lista de itens usa o nível de admin
   const grupos = pfListaSecundaria(ehAdmin ? 'admin' : grupoUsuario, ehAdmin);
 
-  const gridHtml = `<div class="pf-grid">${botoes.map(b => `
+  const gridHtml = botoes.length ? `<div class="pf-grid">${botoes.map(b => `
     <a href="#" class="pf-btn" onclick="${b.onclick};return false">
       <span class="pf-btn-icon">${b.icone}</span>
       <span class="pf-btn-label">${b.label}</span>
-    </a>`).join('')}</div>`;
+    </a>`).join('')}</div>` : '';
 
   // cada seção do Menu do Site vira um grupo com cabeçalho na lista — antes
   // tudo vinha misturado numa lista só, sem nenhuma separação visual
@@ -24412,6 +24419,55 @@ async function qdCarregarBadge() {
   }
 }
 
+// mini-card "Mensalidade" — mostra se o mês já foi pago e quanto, sem
+// precisar abrir Meus Pagamentos só pra conferir. Usa a mesma API da
+// Tesouraria real (/api/dados, não Firestore) e o mesmo vínculo
+// nome↔e-mail que "Meus Pagamentos" usa pra achar o extrato da pessoa.
+function mensFmtMoeda(v) {
+  return (parseFloat(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+async function mensCarregarBadge(p, user) {
+  const card = document.getElementById('dash-mini-mensalidade-card');
+  const el = document.getElementById('dash-mini-mensalidade');
+  if (!card || !el || !user) return;
+  card.style.display = 'none';
+  if (p?.isento) {
+    el.textContent = 'Isenta ✦';
+    el.style.color = '';
+    card.style.display = 'flex';
+    return;
+  }
+  try {
+    const [resVinculo, resLancamentos] = await Promise.all([
+      fetch('/api/dados?chave=vinculo_membros'),
+      fetch('/api/dados?chave=lancamentos'),
+    ]);
+    const vinculo = await resVinculo.json();
+    const emailAlvo = (user.email || '').toLowerCase();
+    const meuNome = vinculo && typeof vinculo === 'object'
+      ? Object.keys(vinculo).find(nome => (vinculo[nome] || '').toLowerCase() === emailAlvo)
+      : null;
+    if (!meuNome) return; // sem vínculo cadastrado — não arrisca mostrar "pendente" errado
+
+    const lancamentos = await resLancamentos.json();
+    const lista = Array.isArray(lancamentos) ? lancamentos : [];
+    const mesAtual = new Date().toISOString().slice(0, 7);
+    const pago = lista.find(l => l.tipo === 'entrada' && l.membro === meuNome && l.subTipo !== 'extra'
+      && (l.competencia || (l.data ? l.data.slice(0, 7) : '')) === mesAtual);
+
+    if (pago) {
+      el.textContent = `✓ Pago · ${mensFmtMoeda(pago.valor)}`;
+      el.style.color = 'var(--green)';
+    } else {
+      el.textContent = 'Pendente';
+      el.style.color = '#c0392b';
+    }
+    card.style.display = 'flex';
+  } catch (e) {
+    console.warn('badge mensalidade:', e);
+  }
+}
+
 // única conta que vê o Perfil da Terreira em vez do dashboard pessoal —
 // mantida em duplicado aqui de propósito (mesma convenção de ADMIN_EMAILS
 // no <script> comum) já que os dois scripts não compartilham escopo
@@ -24470,6 +24526,7 @@ function renderDashPessoal(p, user) {
 
   qdRenderCardDia();
   qdCarregarBadge();
+  mensCarregarBadge(p, user);
 
   const nomeCompleto = p.nome || user.displayName || '';
   const primeiroNome = nomeCompleto.split(' ')[0] || 'Corrente da Casa';
