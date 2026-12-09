@@ -470,13 +470,6 @@ footer{
   color:rgba(255,255,255,.92);line-height:1.5;margin-bottom:18px;
 }
 .dash-frase strong{font-style:normal;font-weight:600;color:#fff}
-.dash-stats{position:relative;display:flex;gap:8px;flex-wrap:wrap}
-.dash-stat{
-  flex:1;min-width:68px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);
-  border-radius:12px;padding:9px 8px;text-align:center;
-}
-.dash-stat-num{font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:600;color:#fff;line-height:1}
-.dash-stat-label{font-family:'Cinzel',serif;font-size:.48rem;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.7);margin-top:3px}
 
 /* progresso 7 anos dentro do card */
 .dash-progresso{position:relative;margin-top:18px}
@@ -2312,7 +2305,6 @@ input.pg-cel-input[type=number]{min-width:60px}
       </div>
       <p class="dash-frase" id="dash-frase"></p>
       <div id="dash-terreiro" style="display:none;font-family:'Crimson Pro',Georgia,serif;font-size:.82rem;font-style:italic;color:rgba(255,255,255,.8);margin-top:-6px;margin-bottom:10px"></div>
-      <div class="dash-stats" id="dash-stats"></div>
       <div class="dash-progresso" id="dash-progresso" style="display:none">
         <div class="dash-progresso-top"><span>Caminhada de 7 anos</span><span id="dash-progresso-pct"></span></div>
         <div class="dash-progresso-bar"><div class="dash-progresso-fill" id="dash-progresso-fill" style="width:0%"></div></div>
@@ -24483,21 +24475,6 @@ function renderDashPessoal(p, user) {
   // listas já combinadas com os campos legados (corte_1, cruz_conga, cruz_mata/praia/rio/pedreira)
   const cortesCombinados = window.obterCortesCombinados(p);
   const cruzCombinados = window.obterCruzamentosCombinados(p);
-
-  // stats rápidos — cambonagem é só um selo visual, conta normalmente nos totais
-  const totalQuimbanda = DASH_BADGES_QUIMBANDA.filter(b => hist[b.dataKey]).length + cortesCombinados.filter(c => c.data).length;
-  const totalCruz = DASH_BADGES_CRUZ.filter(b => cruz[b.dataKey]).length + cruzCombinados.filter(c => c.data).length;
-
-  // total de aves: soma galinhas+galos do apronte e de todos os cortes
-  const totalAves =
-    (Number(hist.apronte_galinhas) || 0) + (Number(hist.apronte_galos) || 0) +
-    cortesCombinados.reduce((soma, c) => soma + (Number(c.galinhas) || 0) + (Number(c.galos) || 0), 0);
-
-  document.getElementById('dash-stats').innerHTML = `
-    <div class="dash-stat"><div class="dash-stat-num">${totalCruz}</div><div class="dash-stat-label">Cruzamentos</div></div>
-    <div class="dash-stat"><div class="dash-stat-num">${totalQuimbanda}</div><div class="dash-stat-label">Quimbanda</div></div>
-    <div class="dash-stat"><div class="dash-stat-num">${totalAves}</div><div class="dash-stat-label">Aves</div></div>
-  `;
 
   // barra de progresso 7 anos — tom de conquista
   const progEl = document.getElementById('dash-progresso');
