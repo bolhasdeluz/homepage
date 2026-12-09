@@ -16492,6 +16492,24 @@ async function gpVerificarStatusReal() {
   if (window._gpJogouQuizHoje && window._gpJogouQuizHoje()) {
     gpMarcarCartaoCompleto('verdadeiro', 'Já jogou hoje');
   }
+
+  if (user && user.uid && window._gpAtualizarFirmeza) {
+    try {
+      const r = await window._gpAtualizarFirmeza(user.uid);
+      if (r) gpAtualizarFirmezaUI(r.dias, r.amuletos, r.amuletosMax);
+    } catch (e) { console.warn('gp firmeza ui:', e); }
+  }
+}
+
+// atualiza o "🔥 Dia X" e o contador de amuletos do painel do jogador com o
+// valor de verdade vindo do Firestore (ver window._gpAtualizarFirmeza) —
+// substitui o "Dia 1" fixo que ficava no HTML sem nunca mudar
+function gpAtualizarFirmezaUI(dias, amuletos, amuletosMax) {
+  const elDia = document.getElementById('gp-firmeza');
+  if (elDia) elDia.textContent = dias > 0 ? `Dia ${dias}` : 'Comece hoje ✦';
+  const elAmuletos = document.getElementById('gp-amuletos');
+  if (elAmuletos) elAmuletos.textContent = `${amuletos}/${amuletosMax}`;
+  gpState.amuletos = amuletos; // mantém o espelho em memória sincronizado
 }
 
 // ── carrega os rankings reais (palavra_dia_resultados + quiz_fundamentos_resultados) ──
@@ -20292,6 +20310,52 @@ const auth = getAuth(app);
     } catch (e) { return false; }
   };
 
+  // ── FIRMEZA (streak diário) ── só a Palavra do Dia mantém a Firmeza — é o
+  // único dos "jogos" da trilha com confirmação de verdade por uid+dia no
+  // Firestore (palavra_dia_resultados), então é a única fonte confiável pra
+  // saber se a pessoa "veio hoje". Guardada no mesmo doc do Terreirinho
+  // (terreira_jogadores/{uid}) em vez de criar uma coleção nova só pra isso.
+  // Um amuleto cobre 1 dia perdido sem quebrar a sequência — exatamente como
+  // o texto de ajuda da tela já promete. Ganhar amuleto novo ainda depende
+  // dos outros dois jogos da trilha (Complete o Ponto / De quem é esse
+  // ponto), que por enquanto não têm forma confiável de confirmar conclusão
+  // — essa função só gasta amuleto, nunca concede um.
+  window._gpAtualizarFirmeza = async (uid) => {
+    if (!uid) return null;
+    const diaIndice = gpIndiceHojePalavra();
+    const ref = doc(db, 'terreira_jogadores', uid);
+    let dados = {};
+    try {
+      const snap = await getDoc(ref);
+      dados = snap.exists() ? snap.data() : {};
+    } catch (e) { console.warn('gp firmeza carregar:', e); return null; }
+
+    let dias = dados.firmezaDias || 0;
+    let amuletos = dados.amuletos || 0;
+    const ultimoIndice = dados.firmezaUltimoIndice ?? null;
+
+    let jogouHoje = false;
+    try { jogouHoje = await window._gpJogouPalavraHoje(uid); } catch (e) {}
+
+    if (jogouHoje && ultimoIndice !== diaIndice) {
+      if (ultimoIndice === null) {
+        dias = 1; // primeira vez jogando
+      } else if (ultimoIndice === diaIndice - 1) {
+        dias += 1; // sequência contínua
+      } else if (amuletos > 0) {
+        amuletos -= 1; // cobre o(s) dia(s) perdido(s), mantém a sequência
+        dias += 1;
+      } else {
+        dias = 1; // perdeu dia(s) sem amuleto — recomeça
+      }
+      try {
+        await setDoc(ref, { firmezaDias: dias, firmezaUltimoIndice: diaIndice, amuletos }, { merge: true });
+      } catch (e) { console.warn('gp firmeza salvar:', e); }
+    }
+
+    return { dias, amuletos, amuletosMax: gpState.amuletosMax };
+  };
+
   // identidade usada pra guardar/ler visibilidade — uid quando logada, nome
   // normalizado quando anônima (quem joga sem login não tem uid nenhum,
   // então precisa de uma chave estável baseada no nome digitado). Mesma
@@ -20437,8 +20501,11 @@ const auth = getAuth(app);
           }
         } catch (e) { console.warn('tv carregar layout padrão:', e); }
       }
-      // marca o início da contagem dos 7 em 7 dias
-      await setDoc(ref, { nome: nome || '', dataInicio: serverTimestamp(), corChao, corParede, colocados });
+      // marca o início da contagem dos 7 em 7 dias — merge:true porque esse
+      // mesmo doc também guarda a Firmeza (ver window._gpAtualizarFirmeza),
+      // que pode já ter rodado e criado o doc antes da pessoa abrir essa
+      // tela pela primeira vez; sem merge, esse setDoc apagaria esses campos
+      await setDoc(ref, { nome: nome || '', dataInicio: serverTimestamp(), corChao, corParede, colocados }, { merge: true });
       // carta de boas-vindas — explica os objetos especiais que já vêm prontos
       // no layout padrão (a mesma pessoa que já viu essa carta antes não recebe
       // de novo, porque esse trecho só roda na primeira vez que o doc é criado)
