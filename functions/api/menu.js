@@ -35,7 +35,7 @@ const DEFAULT_MENU = JSON.stringify({
       { id: 'quadro-filhas', label: '📋 Quadro da Corrente', type: 'internal', page: 'quadro-filhas', showCard: true, showMenu: true, adminOnly: true, desc: 'Nome, cargo e tempo de casa de cada uma — só admin' },
       { id: 'planilha-geral', label: '🗂️ Planilha Geral', type: 'internal', page: 'planilha-geral', showCard: true, showMenu: true, adminOnly: true, desc: 'Visão em planilha de todos os campos das fichas — só admin' },
       { id: 'materiais', label: '📦 Materiais das Sessões', type: 'external', url: '/materiais.html', showCard: true, showMenu: true, adminOnly: true, desc: 'Material por sessão e lista de compras do ano — só admin' },
-      { id: 'regimento',  label: 'Regimento Interno', type: 'members', url: 'https://regimentointerno.bolhasdeluz.workers.dev/', showCard: true, showMenu: true, desc: 'Normas e condutas da casa' },
+      { id: 'boas-vindas', label: '🌸 Boas-Vindas', type: 'external', url: '/boas-vindas.html', showCard: true, showMenu: true, desc: 'Trilha de chegada na casa — inclui o Regimento Interno completo' },
     ]}
   ]
 });
