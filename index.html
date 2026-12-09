@@ -14280,8 +14280,9 @@ async function guiasLoad() {
   try {
     const res = await fetch('/api/perfil?todos=1', { headers: {'X-Admin-Password':'admin'} });
     const todos = await res.json();
-    console.log('perfis no KV:', todos.length, 'com visivelGuias:', todos.filter(p=>p.visivelGuias).length);
-    guiasData = todos.filter(p => p.visivelGuias && p.nome && p.ativo !== false);
+    // a lista mostra todo mundo ativo — só os detalhes dos guias no painel
+    // (abaixo, em guiasRenderPainel) ficam condicionados a visivelGuias
+    guiasData = todos.filter(p => p.nome && p.ativo !== false);
     guiasRenderGrid(guiasData);
   } catch(e) {
     grid.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim);font-family:\'Crimson Pro\',serif;font-style:italic">Erro ao carregar.</div>';
@@ -14323,7 +14324,10 @@ function guiasFiltrar(busca) {
   const b = busca.toLowerCase().trim();
   if (!b) { guiasRenderGrid(guiasData); return; }
   guiasRenderGrid(guiasData.filter(p => {
-    const txt = [p.nome, p.cargo, p.guias?.caboclo, p.guias?.exu, p.guias?.pomba_gira, p.guias?.preto_velho, p.guias?.cigana, p.guias?.cosme].join(' ').toLowerCase();
+    // busca pelo nome do guia só entra pra quem autorizou mostrar — senão a
+    // busca vazaria indiretamente o nome do guia de quem pediu privacidade
+    const camposGuias = p.visivelGuias ? [p.guias?.caboclo, p.guias?.exu, p.guias?.pomba_gira, p.guias?.preto_velho, p.guias?.cigana, p.guias?.cosme] : [];
+    const txt = [p.nome, p.cargo, ...camposGuias].join(' ').toLowerCase();
     return txt.includes(b);
   }));
 }
@@ -15185,11 +15189,14 @@ function guiasAbrirPainel(email) {
   document.getElementById('gp-cargo').textContent = p.cargo || '';
   document.getElementById('gp-tempo').textContent = window.textoTempoCasa(p);
 
-  // mostra botão editar só para a própria pessoa logada
+  // mostra botão editar só para a própria pessoa logada — essa mesma
+  // condição também libera ver os próprios guias mesmo sem ter marcado
+  // visivelGuias (ver guiasRenderPainel)
   const user = window._getCurrentUser?.();
+  const ehPropria = user && user.email === email;
+  window._guiasPainelEhPropria = ehPropria;
   const btnEditar = document.getElementById('gp-btn-editar');
   if (btnEditar) {
-    const ehPropria = user && user.email === email;
     btnEditar.style.display = ehPropria ? '' : 'none';
     btnEditar.textContent = '✎ Editar';
     btnEditar.dataset.editando = '0';
@@ -15241,7 +15248,15 @@ function guiasRenderPainel(p, editavel) {
     return;
   }
 
-  // modo leitura
+  // modo leitura — detalhes dos guias só aparecem se a própria pessoa
+  // autorizou (visivelGuias) ou se é a própria pessoa vendo o seu; pra
+  // quem não autorizou, a pessoa continua aparecendo na lista (ver
+  // guiasLoad), só o painel de detalhes fica reservado
+  if (!p.visivelGuias && !window._guiasPainelEhPropria) {
+    document.getElementById('gp-body').innerHTML = `<div style="font-family:'Crimson Pro',serif;font-style:italic;color:var(--text-dim);text-align:center;padding:20px 0">Essa pessoa ainda não liberou a visualização dos guias.</div>`;
+    return;
+  }
+
   const histHtml = H.guia_chefe ? `
     <div style="background:var(--rosa-dim);border-radius:8px;padding:10px 14px;margin-bottom:16px">
       <span style="font-family:'Cinzel',serif;font-size:.55rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);display:block;margin-bottom:3px">Guia Chefe</span>
