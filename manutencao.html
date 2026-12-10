@@ -214,18 +214,37 @@ body::before{content:'';position:fixed;inset:0;z-index:-3;
 .mn-modal h3{font-family:'Playfair Display',serif;font-weight:600;font-size:1.05rem;color:var(--text);margin-bottom:16px}
 .mn-modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
 .mn-modal-btns button{border-radius:9px;padding:9px 18px;font-size:13px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;transition:transform .12s}
+
+.mn-gate{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(135deg,#fff5f7,#ffe3e9)}
+.mn-gate-card{background:#fff;border:1px solid var(--border);border-top:4px solid var(--rosa);border-radius:16px;padding:38px 32px;max-width:380px;text-align:center;box-shadow:0 8px 40px rgba(196,57,107,.18)}
+.mn-gate-icon{font-size:2.3rem;margin-bottom:12px}
+.mn-gate-card h2{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:600;color:var(--text);margin-bottom:10px}
+.mn-gate-card p{font-family:'Crimson Pro',serif;font-size:.92rem;color:var(--text-dim);font-style:italic;line-height:1.6;margin-bottom:22px}
+#mn-gate-login-btn{background:var(--rosa);color:#fff;border:none;border-radius:20px;padding:11px 28px;font-family:'Cinzel',serif;font-size:.72rem;letter-spacing:.07em;font-weight:700;cursor:pointer;transition:transform .15s,box-shadow .15s}
+#mn-gate-login-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(196,57,107,.3)}
+#mn-gate-erro{margin-top:14px;font-family:'DM Sans',sans-serif;font-size:.78rem;color:#c0392b;display:none}
 </style>
 </head>
 <body>
 
-<div id="login-bar">
+<div id="mn-gate" class="mn-gate">
+  <div class="mn-gate-card">
+    <div class="mn-gate-icon">🔒</div>
+    <h2>Área da Corrente</h2>
+    <p>Essa página é só pra quem já faz parte da casa — entra com sua conta Google pra ver e mexer na lista de compras e nas manutenções.</p>
+    <button id="mn-gate-login-btn">Entrar com Google</button>
+    <div id="mn-gate-erro">Não deu pra entrar. Tenta de novo?</div>
+  </div>
+</div>
+
+<div id="login-bar" style="display:none">
   <span id="login-status">Entrando...</span>
   <img id="login-avatar">
   <button id="login-btn" style="display:none">Entrar com Google</button>
   <button id="logout-btn">Sair</button>
 </div>
 
-<div class="section-wrap">
+<div class="section-wrap" id="mn-conteudo" style="display:none">
   <a class="back-btn" href="/">← Voltar pro site</a>
   <div class="eyebrow">Terreiro Bolhas de Luz</div>
   <div class="section-title">🧰 O que a Casa Precisa</div>
@@ -389,10 +408,18 @@ const db   = getFirestore(app);
 const provider = new GoogleAuthProvider();
 
 let currentUser = null;
+let unsubCompras = null, unsubManutencao = null;
 
-document.getElementById('login-btn').addEventListener('click', () => {
-  signInWithPopup(auth, provider).catch(e => console.warn('login:', e));
-});
+function mnFazerLogin() {
+  const erroEl = document.getElementById('mn-gate-erro');
+  if (erroEl) erroEl.style.display = 'none';
+  signInWithPopup(auth, provider).catch(e => {
+    console.warn('login:', e);
+    if (erroEl) erroEl.style.display = 'block';
+  });
+}
+document.getElementById('login-btn').addEventListener('click', mnFazerLogin);
+document.getElementById('mn-gate-login-btn').addEventListener('click', mnFazerLogin);
 document.getElementById('logout-btn').addEventListener('click', () => signOut(auth));
 
 onAuthStateChanged(auth, (user) => {
@@ -401,17 +428,32 @@ onAuthStateChanged(auth, (user) => {
   const avatarEl = document.getElementById('login-avatar');
   const loginBtn = document.getElementById('login-btn');
   const logoutBtn = document.getElementById('logout-btn');
+  const gateEl = document.getElementById('mn-gate');
+  const loginBarEl = document.getElementById('login-bar');
+  const conteudoEl = document.getElementById('mn-conteudo');
   if (user) {
     statusEl.textContent = user.displayName || user.email;
     avatarEl.src = user.photoURL || '';
     avatarEl.style.display = user.photoURL ? 'block' : 'none';
     loginBtn.style.display = 'none';
     logoutBtn.style.display = 'inline-block';
+    // só carrega (e só escreve) os dados depois de confirmada a sessão —
+    // a página inteira fica atrás de login, não só a aparência
+    gateEl.style.display = 'none';
+    loginBarEl.style.display = 'flex';
+    conteudoEl.style.display = 'block';
+    if (!unsubCompras) unsubCompras = initListaCompras();
+    if (!unsubManutencao) unsubManutencao = initManutencao();
   } else {
     statusEl.textContent = 'Não conectada';
     avatarEl.style.display = 'none';
     loginBtn.style.display = 'inline-block';
     logoutBtn.style.display = 'none';
+    gateEl.style.display = 'flex';
+    loginBarEl.style.display = 'none';
+    conteudoEl.style.display = 'none';
+    if (unsubCompras) { unsubCompras(); unsubCompras = null; }
+    if (unsubManutencao) { unsubManutencao(); unsubManutencao = null; }
   }
 });
 
@@ -428,7 +470,8 @@ function mnStatusReal(item) {
   // ══ NECESSIDADES DA CASA (Lista de Compras) — mesma coleção Firestore
   // ('lista_compras') e mesma lógica do card/página do site principal
   // (index.html), embutida aqui direto pra não precisar redirecionar ══
-  (function initListaCompras() {
+  let cpListenersProntos = false;
+  function initListaCompras() {
     const colCompras = collection(db, 'lista_compras');
     let cpItens = [];
 
@@ -441,7 +484,7 @@ function mnStatusReal(item) {
     }
     function cpNomeAtual() { return currentUser ? (currentUser.displayName || currentUser.email) : 'Anônimo'; }
 
-    onSnapshot(colCompras, snap => {
+    const unsub = onSnapshot(colCompras, snap => {
       cpItens = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
       const carregando = document.getElementById('cp-carregando');
       if (carregando) carregando.style.display = 'none';
@@ -579,12 +622,17 @@ function mnStatusReal(item) {
       if (vazio) vazio.style.display = cpItens.length === 0 ? 'block' : 'none';
     }
 
-    document.getElementById('cp-btn-add')?.addEventListener('click', cpAdicionarItem);
-    document.getElementById('cp-inp-nome')?.addEventListener('keydown', e => { if (e.key === 'Enter') cpAdicionarItem(); });
-  })();
+    if (!cpListenersProntos) {
+      document.getElementById('cp-btn-add')?.addEventListener('click', cpAdicionarItem);
+      document.getElementById('cp-inp-nome')?.addEventListener('keydown', e => { if (e.key === 'Enter') cpAdicionarItem(); });
+      cpListenersProntos = true;
+    }
+    return unsub;
+  }
 
   // ══ MANUTENÇÃO ══
-  (function initManutencao() {
+  let mnListenersProntos = false;
+  function initManutencao() {
     const colManutencao = collection(db, 'manutencao');
     let mnItens = [];
 
@@ -606,7 +654,7 @@ function mnStatusReal(item) {
     // sem orderBy na query — orderBy excluiria silenciosamente qualquer tarefa
     // que não tenha o campo "criadoEm" (era por isso que algumas apareciam no Resumo
     // Mensal mas não na própria página de Manutenção). Ordena no cliente em vez disso.
-    onSnapshot(colManutencao, snap => {
+    const unsub = onSnapshot(colManutencao, snap => {
       mnItens = snap.docs.map(d => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (b.criadoEm?.seconds || 0) - (a.criadoEm?.seconds || 0));
 
@@ -878,13 +926,17 @@ function mnStatusReal(item) {
     }
     window.abrirRelatorioManutencao = mnAbrirRelatorio;
 
-    document.getElementById('mn-btn-add')?.addEventListener('click', mnAdicionarItem);
-    document.getElementById('mn-inp-titulo')?.addEventListener('keydown', e => { if (e.key === 'Enter') mnAdicionarItem(); });
-    document.getElementById('mn-modal-cancelar')?.addEventListener('click', mnFecharEditar);
-    document.getElementById('mn-modal-salvar')?.addEventListener('click', mnSalvarEdicao);
-    document.getElementById('mn-rel-cancelar')?.addEventListener('click', mnFecharRelatorio);
-    document.getElementById('mn-rel-enviar')?.addEventListener('click', mnEnviarWhatsapp);
-  })();
+    if (!mnListenersProntos) {
+      document.getElementById('mn-btn-add')?.addEventListener('click', mnAdicionarItem);
+      document.getElementById('mn-inp-titulo')?.addEventListener('keydown', e => { if (e.key === 'Enter') mnAdicionarItem(); });
+      document.getElementById('mn-modal-cancelar')?.addEventListener('click', mnFecharEditar);
+      document.getElementById('mn-modal-salvar')?.addEventListener('click', mnSalvarEdicao);
+      document.getElementById('mn-rel-cancelar')?.addEventListener('click', mnFecharRelatorio);
+      document.getElementById('mn-rel-enviar')?.addEventListener('click', mnEnviarWhatsapp);
+      mnListenersProntos = true;
+    }
+    return unsub;
+  }
 
   fetch('/api/visita?pagina=manutencao', { method: 'POST' }).catch(() => {});
 </script>
