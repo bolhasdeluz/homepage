@@ -1280,7 +1280,7 @@ body{padding-bottom:64px}
     // header usado nos outros endpoints administrativos do site)
     return fetch('/api/dados?chave=' + chave, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(valor)
     }).catch(function(e){ console.warn('KV save error (usando localStorage):', e); });
   }
@@ -2074,7 +2074,7 @@ body{padding-bottom:64px}
   function buscarEmailsDosPerfis() {
     var statusEl = document.getElementById('vinculos-status');
     if (statusEl) statusEl.textContent = 'Buscando perfis...';
-    fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } })
+    fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() })
       .then(function(r){ if (!r.ok) throw new Error('falhou'); return r.json(); })
       .then(function(perfis){
         var candidatos = (Array.isArray(perfis) ? perfis : [])
@@ -2109,7 +2109,7 @@ body{padding-bottom:64px}
     var statusEl = document.getElementById('vinculos-status');
     fetch('/api/dados?chave=vinculo_membros', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(vinculoMembros)
     }).then(function(r){
       if (!r.ok) throw new Error('falhou');
@@ -6381,8 +6381,28 @@ window.loginGoogle = async function () {
 };
 window.logoutGoogle = function () { signOut(auth); };
 
+// ID token do Firebase em cache, pra mandar nas chamadas de API administrativa
+// em vez da palavra "admin" fixa (falha de segurança corrigida) — renovado
+// a cada login e a cada 50min (o token expira em 1h)
+let _adminIdTokenCache = '';
+async function _atualizarAdminIdToken() {
+  try {
+    const user = window._blCurrentUser;
+    _adminIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : '';
+  } catch (e) { console.warn('_atualizarAdminIdToken:', e); _adminIdTokenCache = ''; }
+}
+window._atualizarAdminIdToken = _atualizarAdminIdToken;
+setInterval(_atualizarAdminIdToken, 50 * 60 * 1000);
+function cabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_adminIdTokenCache) h['Authorization'] = 'Bearer ' + _adminIdTokenCache;
+  return h;
+}
+window.cabecalhosAdmin = cabecalhosAdmin;
+
 onAuthStateChanged(auth, async (user) => {
   window._blCurrentUser = user;
+  await _atualizarAdminIdToken();
   if (user) {
     await blCarregarPerfil(user.email);
     document.getElementById('login-overlay').classList.remove('open');

@@ -221,8 +221,13 @@ body::before{content:'';position:fixed;inset:0;z-index:-3;
 
 <script>
 const CM_API = '/api/cosme';
-const CM_ADMIN_HEADERS = { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' };
 let cmSenhaAtiva = localStorage.getItem('cmSenhaAtiva') === '1';
+let cmSenhaValor = localStorage.getItem('cmSenhaValor') || '';
+function cmCabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (cmSenhaAtiva && cmSenhaValor) h['X-Admin-Password'] = cmSenhaValor;
+  return h;
+}
 let cmInscricoes = [];
 
 function cmEsc(s) { return (s || '').toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -371,14 +376,26 @@ function cmAbrirAdmin() {
 }
 window.cmAbrirAdmin = cmAbrirAdmin;
 
-function cmChecarSenha() {
+async function cmChecarSenha() {
   const senha = document.getElementById('cm-senha-input').value;
-  if (senha !== 'admin') {
+  let ok = false;
+  try {
+    const res = await fetch('/api/admin-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ senha }),
+    });
+    const data = res.ok ? await res.json() : null;
+    ok = !!(data && data.ok);
+  } catch (e) { ok = false; }
+  if (!ok) {
     document.getElementById('cm-senha-erro').style.display = 'block';
     return;
   }
   cmSenhaAtiva = true;
   localStorage.setItem('cmSenhaAtiva', '1');
+  cmSenhaValor = senha;
+  localStorage.setItem('cmSenhaValor', senha);
   document.getElementById('cm-senha-overlay').classList.remove('open');
   cmAbrirPainelAdmin();
 }
@@ -387,6 +404,8 @@ window.cmChecarSenha = cmChecarSenha;
 function cmSair() {
   cmSenhaAtiva = false;
   localStorage.removeItem('cmSenhaAtiva');
+  cmSenhaValor = '';
+  localStorage.removeItem('cmSenhaValor');
   document.getElementById('cm-admin-overlay').classList.remove('open');
 }
 window.cmSair = cmSair;
@@ -401,7 +420,7 @@ async function cmAbrirPainelAdmin() {
   document.getElementById('cm-qr-leituras').style.display = 'none';
   document.getElementById('cm-lista').innerHTML = '';
   try {
-    const res = await fetch(CM_API, { headers: CM_ADMIN_HEADERS });
+    const res = await fetch(CM_API, { headers: cmCabecalhosAdmin() });
     if (!res.ok) throw new Error('não autorizado');
     cmInscricoes = await res.json();
     cmRenderLista();
@@ -409,7 +428,7 @@ async function cmAbrirPainelAdmin() {
     document.getElementById('cm-admin-stats').textContent = 'Não consegui carregar a lista.';
   }
   try {
-    const resQr = await fetch('/api/qr-contagem', { headers: CM_ADMIN_HEADERS });
+    const resQr = await fetch('/api/qr-contagem', { headers: cmCabecalhosAdmin() });
     if (resQr.ok) {
       const porSlug = await resQr.json();
       cmLeiturasQr = porSlug.cosmes || [];
@@ -484,7 +503,7 @@ function cmRenderLista() {
 async function cmExcluir(id) {
   if (!confirm('Remover essa inscrição?')) return;
   try {
-    const res = await fetch(CM_API, { method: 'DELETE', headers: CM_ADMIN_HEADERS, body: JSON.stringify({ id }) });
+    const res = await fetch(CM_API, { method: 'DELETE', headers: cmCabecalhosAdmin({ 'Content-Type': 'application/json' }), body: JSON.stringify({ id }) });
     if (!res.ok) { alert('Não consegui remover — tenta de novo.'); return; }
     cmInscricoes = cmInscricoes.filter(i => i.id !== id);
     cmRenderLista();

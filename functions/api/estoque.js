@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/estoque
 // -----------------------------------------------------------------------
 // Lista de compras / controle de estoque anual de materiais — a Anna quer
@@ -8,7 +9,6 @@
 // GET é pública (só leitura, nada sensível); escrita exige o mesmo
 // X-Admin-Password usado nos outros endpoints administrativos do site.
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
@@ -38,7 +38,7 @@ export async function onRequest(context) {
       return json(dados || { ano, materiais: {} });
     }
 
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return json({ error: 'Não autorizado' }, 403);
     }
     const body = await request.json();

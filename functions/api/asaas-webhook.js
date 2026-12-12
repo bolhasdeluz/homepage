@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 /**
  * Recebe os avisos (webhook) do Asaas quando um PIX cai na conta.
  * -------------------------------------------------------------------------
@@ -18,7 +19,6 @@
  * do Cloudflare) pra confirmar que a chamada é legítima.
  */
 
-const ADMIN_PASSWORD = 'admin';
 const LOG_KEY = 'asaas_webhook_test_log';
 const LOG_MAX = 20;
 const MEMBROS_KEY = 'pixcnpj_membros';
@@ -131,7 +131,7 @@ export async function onRequestPost(context) {
 // formato real do payload antes de automatizar de verdade
 export async function onRequestGet(context) {
   const { request, env } = context;
-  if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+  if (!(await ehAdmin(request, env))) {
     return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
   }
   const log = (await env.TESOURARIA_KV.get(LOG_KEY, { type: 'json' })) || [];

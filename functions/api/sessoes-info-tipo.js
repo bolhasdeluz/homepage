@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 /**
  * Cloudflare Pages Function: /api/sessoes-info-tipo
  * ----------------------------------------------------------
@@ -13,7 +14,6 @@
  * essa chave de config nunca aparece misturada nelas).
  */
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -46,7 +46,7 @@ export async function onRequest(context) {
   }
 
   if (request.method === 'POST') {
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return json({ error: 'Não autorizado' }, 401);
     }
     const body = await request.json();

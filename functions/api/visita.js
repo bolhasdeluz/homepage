@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/visita
 // Contador de acessos diários, separado por página (?pagina=site|rifa-digital|
 // cosmes|...) — cada página pública chama POST aqui ao carregar (sem corpo),
@@ -27,7 +28,6 @@
 // aparece zerado (o total de acessos do dia continua certo, esse nunca usou
 // list()).
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -143,7 +143,7 @@ export async function onRequest(context) {
   }
 
   if (request.method === 'GET') {
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return json({ error: 'Não autorizado' }, 403);
     }
     const dias = Math.min(60, Math.max(1, parseInt(url.searchParams.get('dias'), 10) || 14));

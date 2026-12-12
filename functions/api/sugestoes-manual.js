@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/sugestoes-manual
 // -----------------------------------------------------------------------
 // Mural de sugestões pro Manual de Boas-Vindas da casa — qualquer um
@@ -13,7 +14,6 @@
 // Guardado como uma lista única em MENU_DATA (chave "sugestoes-manual:lista")
 // — volume esperado é baixo (dezenas/poucas centenas de sugestões).
 
-const ADMIN_PASSWORD = 'admin';
 const TEXTO_MAX = 1000;
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -86,7 +86,7 @@ export async function onRequest(context) {
     // complementoId pra apagar só um complemento; só id pra apagar a
     // sugestão inteira (e os complementos dela junto).
     if (method === 'DELETE') {
-      if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+      if (!(await ehAdmin(request, env))) {
         return json({ error: 'Não autorizado' }, 403);
       }
       const body = await request.json();

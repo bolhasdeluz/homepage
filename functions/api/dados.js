@@ -1,5 +1,5 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // functions/api/dados.js
-const ADMIN_PASSWORD = 'admin';
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -28,7 +28,7 @@ export async function onRequest(context) {
 
   if (request.method === 'POST') {
     // dado financeiro — mesma senha de admin usada nos outros endpoints administrativos
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return new Response(JSON.stringify({ erro: 'Não autorizado' }), { status: 401, headers });
     }
     const body = await request.text();

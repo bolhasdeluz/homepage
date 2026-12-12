@@ -286,7 +286,7 @@ function importar() {
   var novaLista = semObsoletos.concat(registrosParaAdicionar);
   fetch('/api/dados?chave=lancamentos', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+    headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(novaLista)
   })
     .then(function(r){ if (!r.ok) throw new Error('falhou'); return r.json(); })
@@ -354,7 +354,23 @@ window.loginGoogle = async function () {
   catch (e) { console.warn('login google:', e); }
 };
 
-onAuthStateChanged(auth, (user) => {
+// ID token do Firebase em cache, pra mandar nas chamadas de API administrativa
+// em vez da palavra "admin" fixa (falha de segurança corrigida)
+let _adminIdTokenCache = '';
+async function _atualizarAdminIdToken(user) {
+  try {
+    _adminIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : '';
+  } catch (e) { console.warn('_atualizarAdminIdToken:', e); _adminIdTokenCache = ''; }
+}
+function cabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_adminIdTokenCache) h['Authorization'] = 'Bearer ' + _adminIdTokenCache;
+  return h;
+}
+window.cabecalhosAdmin = cabecalhosAdmin;
+
+onAuthStateChanged(auth, async (user) => {
+  await _atualizarAdminIdToken(user);
   window._raAoConfirmarLogin(!!user, user);
 });
 </script>

@@ -1,4 +1,4 @@
-const ADMIN_PASSWORD = 'admin';
+import { ehAdmin } from '../_lib/admin-auth.js';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -64,8 +64,7 @@ export async function onRequest(context) {
   }
 
   if (request.method === 'POST') {
-    const password = request.headers.get('X-Admin-Password');
-    if (password !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
     }
     const body = await request.json();

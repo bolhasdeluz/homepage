@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/google-eventos
 // Lista eventos existentes no Google Agenda (autenticando como a mesma
 // conta de serviço usada em sessoes.js) num intervalo de datas — usado só
@@ -6,7 +7,6 @@
 // da sincronização automática existir. Endpoint todo protegido por senha de
 // admin, já que expõe o conteúdo da agenda.
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -86,7 +86,7 @@ export async function onRequest(context) {
 
   if (request.method === 'OPTIONS') return new Response('', { status: 200, headers: CORS });
   if (request.method !== 'GET') return json({ error: 'Método não suportado' }, 405);
-  if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) return json({ error: 'Não autorizado' }, 403);
+  if (!(await ehAdmin(request, env))) return json({ error: 'Não autorizado' }, 403);
 
   const calendarId = env.GOOGLE_CALENDAR_ID;
 

@@ -107,10 +107,27 @@ body::before{content:'';position:fixed;inset:0;z-index:-3;
 .mt-material-salvando{font-size:.68rem;color:var(--text-dim);margin-top:8px;font-style:italic;font-family:'Crimson Pro',serif}
 .mt-btn-copiar{display:block;width:100%;background:var(--amber-dim);border:1px solid var(--amber-border);color:var(--amber);border-radius:10px;padding:8px 12px;font-size:.78rem;font-weight:600;font-family:'DM Sans',sans-serif;margin-bottom:10px;text-align:center}
 .mt-btn-copiar:hover{background:rgba(139,90,0,.14)}
+
+.bl-overlay{display:flex;position:fixed;inset:0;background:rgba(40,10,20,.55);backdrop-filter:blur(4px);z-index:500;align-items:center;justify-content:center;padding:20px}
+.bl-overlay.off{display:none}
+.bl-modal{background:#fff;border:1px solid var(--border);border-top:3px solid var(--rosa);border-radius:12px;box-shadow:0 8px 40px rgba(196,57,107,.15);padding:36px 32px;width:100%;max-width:360px;text-align:center}
+.bl-modal-title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:600;color:var(--text);margin-bottom:4px}
+.bl-modal-sub{font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--text-dim);font-style:italic;margin-bottom:24px}
+.bl-btn-rosa{background:var(--rosa);border:none;border-radius:6px;color:#fff;font-family:'Cinzel',serif;font-size:11px;letter-spacing:.08em;font-weight:700;padding:11px 24px;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:10px}
 </style>
 </head>
 <body>
 
+<div id="login-overlay" class="bl-overlay">
+  <div class="bl-modal">
+    <div class="bl-modal-title">Área da Mãe da Casa</div>
+    <div class="bl-modal-sub">Essa ferramenta é só de administração — Materiais das Sessões</div>
+    <button class="bl-btn-rosa" onclick="window.loginGoogle && window.loginGoogle()">Entrar com Google</button>
+    <p id="login-msg" style="font-family:'DM Sans',sans-serif;font-size:.72rem;color:var(--text-dim);margin-top:14px"></p>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
 <div class="mt-header">
   <a href="/index.html" class="mt-header-voltar">← Voltar ao site</a>
   <div class="mt-header-eyebrow">✦ Terreiro Bolhas de Luz ✦</div>
@@ -160,6 +177,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-3;
       <div class="mt-material-salvando" id="mt-estoque-status"></div>
     </div>
   </div>
+</div>
 </div>
 
 <script>
@@ -409,7 +427,7 @@ window.mtCopiarSessaoAnterior = async function(id) {
   try {
     const res = await fetch('/api/sessoes', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ id, materiais }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -502,7 +520,7 @@ window.mtSalvarQuantidadeSessao = async function(id, nomeMaterial, valor) {
   try {
     const res = await fetch('/api/sessoes', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ id, materiais }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -645,7 +663,7 @@ window.mtSalvarQuantidade = async function(material, valor) {
   try {
     const res = await fetch('/api/estoque', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ ano: mtAnoAtivo, materiais: mtEstoque }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -656,8 +674,76 @@ window.mtSalvarQuantidade = async function(material, valor) {
   }
 };
 
-mtCarregar();
-fetch('/api/visita?pagina=materiais', { method: 'POST' }).catch(() => {});
+window._raAoConfirmarLogin = function(logado, user) {
+  var overlay = document.getElementById('login-overlay');
+  var app = document.getElementById('app');
+  var msg = document.getElementById('login-msg');
+  var ADMIN_EMAILS = ['bolhasdeluz@gmail.com', 'annagomes.bdl@gmail.com'];
+  if (logado && user && ADMIN_EMAILS.indexOf(user.email) !== -1) {
+    overlay.classList.add('off');
+    app.style.display = 'block';
+    mtCarregar();
+    fetch('/api/visita?pagina=materiais', { method: 'POST' }).catch(() => {});
+  } else if (logado) {
+    msg.textContent = 'Essa conta não tem acesso de administradora.';
+  } else {
+    msg.textContent = '';
+  }
+};
+</script>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+
+const FIREBASE_CONFIG_PROD = {
+  apiKey: "AIzaSyDZ_vFMHZ7t7nyJWJPRfD280VZzagqY5Ws",
+  authDomain: "terreiro-bolhas-de-luz.firebaseapp.com",
+  projectId: "terreiro-bolhas-de-luz",
+  storageBucket: "terreiro-bolhas-de-luz.firebasestorage.app",
+  messagingSenderId: "179602931861",
+  appId: "1:179602931861:web:5cf336e9077334cee05b9c",
+  measurementId: "G-6Z1WED2GB1"
+};
+// ambiente de teste: usado automaticamente quando o site roda num domínio
+// de preview do Cloudflare Pages (*.pages.dev), nunca no domínio de produção
+const FIREBASE_CONFIG_STAGING = {
+  apiKey: "AIzaSyC4AXyBIhLYWQvOl83T1QP3hBa_UfFqll4",
+  authDomain: "terreiro-bolhas-de-luz-staging.firebaseapp.com",
+  projectId: "terreiro-bolhas-de-luz-staging",
+  storageBucket: "terreiro-bolhas-de-luz-staging.firebasestorage.app",
+  messagingSenderId: "637002081841",
+  appId: "1:637002081841:web:fc208a3273286d9d8c1710"
+};
+const firebaseConfig = location.hostname.endsWith('.pages.dev') ? FIREBASE_CONFIG_STAGING : FIREBASE_CONFIG_PROD;
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+window.loginGoogle = async function () {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { console.warn('login google:', e); }
+};
+
+// ID token do Firebase em cache, pra mandar nas chamadas de API administrativa
+// em vez da palavra "admin" fixa (falha de segurança corrigida)
+let _adminIdTokenCache = '';
+async function _atualizarAdminIdToken(user) {
+  try {
+    _adminIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : '';
+  } catch (e) { console.warn('_atualizarAdminIdToken:', e); _adminIdTokenCache = ''; }
+}
+function cabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_adminIdTokenCache) h['Authorization'] = 'Bearer ' + _adminIdTokenCache;
+  return h;
+}
+window.cabecalhosAdmin = cabecalhosAdmin;
+
+onAuthStateChanged(auth, async (user) => {
+  await _atualizarAdminIdToken(user);
+  window._raAoConfirmarLogin(!!user, user);
+});
 </script>
 </body>
 </html>

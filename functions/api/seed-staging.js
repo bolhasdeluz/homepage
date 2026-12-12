@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // functions/api/seed-staging.js
 // Copia o conteúdo dos KV de produção pros seus pares "_STAGING" — usado
 // pra popular (ou "resetar") o ambiente de teste com uma cópia real dos
@@ -13,7 +14,6 @@
 // porque um namespace com muitas chaves (ex: SESSOES_KV) demora mais do que
 // o tempo que o Cloudflare espera por uma resposta — cada chamada processa
 // só um lote e devolve o cursor pra continuar na próxima.
-const ADMIN_PASSWORD = 'admin';
 const LOTE = 20;
 
 const PARES = [
@@ -28,7 +28,7 @@ function json(dados, status = 200) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+  if (!(await ehAdmin(request, env))) {
     return json({ erro: 'Não autorizado' }, 401);
   }
 

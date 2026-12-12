@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/push-send (admin only)
 // Manda uma notificação push de verdade pras subscriptions guardadas.
 // Precisa das variáveis de ambiente VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY
@@ -10,7 +11,6 @@
 // na hora, pra não ficar tentando mandar pra endpoint morto pra sempre.
 import { enviarNotificacaoPush } from '../_lib/webpush.js';
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -38,7 +38,7 @@ export async function onRequest(context) {
   const { request, env } = context;
   if (request.method === 'OPTIONS') return new Response('', { status: 200, headers: CORS });
   if (request.method !== 'POST') return json({ error: 'Método não suportado.' }, 405);
-  if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) return json({ error: 'Não autorizado' }, 403);
+  if (!(await ehAdmin(request, env))) return json({ error: 'Não autorizado' }, 403);
 
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
     return json({ error: 'VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY não configuradas nas variáveis de ambiente do Cloudflare Pages.' }, 500);
