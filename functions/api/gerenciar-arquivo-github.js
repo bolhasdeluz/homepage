@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 /**
  * Cloudflare Pages Function: gerenciar arquivos de assets/objetos/ no GitHub
  * -------------------------------------------------------------------------
@@ -18,7 +19,6 @@ const CORS = {
   'Content-Type': 'application/json',
 };
 
-const ADMIN_PASSWORD = 'admin';
 const REPO = 'bolhasdeluz/homepage';
 const PASTA = 'assets/objetos';
 
@@ -30,7 +30,7 @@ export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
     }
     if (!env.GITHUB_TOKEN) {

@@ -1,9 +1,9 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/avisos
 // Avisos/comunicados que a admin escreve e libera por grupo (mesmo padrão de
 // visibilidade usado no menu e nas sessões). Guardado no KV do menu (MENU_DATA),
 // sem precisar de um novo binding.
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -27,8 +27,7 @@ export async function onRequest(context) {
   }
 
   if (request.method === 'POST') {
-    const password = request.headers.get('X-Admin-Password');
-    if (password !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
     }
     let body;

@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/sessoes-linhas
 // Lista de "linhas de trabalho" (Caboclo, Preto Velho, Exu, Cigano, Cosme,
 // Desenvolvimento...) selecionáveis no campo Nome da sessão — começa com as
@@ -5,7 +6,6 @@
 // novas direto no formulário. Guardada como um array só no KV (SESSOES_KV),
 // chave "linhas_trabalho".
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -33,7 +33,7 @@ export async function onRequest(context) {
       return json(Array.isArray(salvas) && salvas.length ? salvas : PADRAO);
     }
 
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return json({ error: 'Não autorizado' }, 403);
     }
 

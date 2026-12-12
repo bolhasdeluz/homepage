@@ -15,14 +15,33 @@ p{color:#8a6070;font-size:.95rem;margin-bottom:24px}
 button{background:#c4396b;color:#fff;border:none;border-radius:8px;padding:12px 28px;font-size:1rem;cursor:pointer;margin-bottom:24px;font-family:Georgia,serif}
 button:disabled{opacity:.5;cursor:not-allowed}
 #log{background:#2a1a22;color:#e8d8c8;border-radius:8px;padding:16px;font-family:monospace;font-size:.75rem;line-height:1.7;max-height:220px;overflow-y:auto;margin-top:16px}
+
+.bl-overlay{display:flex;position:fixed;inset:0;background:rgba(40,10,20,.55);backdrop-filter:blur(4px);z-index:500;align-items:center;justify-content:center;padding:20px}
+.bl-overlay.off{display:none}
+.bl-modal{background:#fff;border:1px solid rgba(196,57,107,.15);border-top:3px solid #c4396b;border-radius:12px;box-shadow:0 8px 40px rgba(196,57,107,.15);padding:36px 32px;width:100%;max-width:360px;text-align:center}
+.bl-modal-title{font-family:Georgia,serif;font-size:1.3rem;font-weight:600;color:#2a1a22;margin-bottom:4px}
+.bl-modal-sub{font-size:.9rem;color:#8a6070;font-style:italic;margin-bottom:24px}
+.bl-btn-rosa{background:#c4396b;border:none;border-radius:6px;color:#fff;font-size:.9rem;font-weight:700;padding:11px 24px;cursor:pointer;width:100%;font-family:Georgia,serif}
 </style>
 </head>
 <body>
+
+<div id="login-overlay" class="bl-overlay">
+  <div class="bl-modal">
+    <div class="bl-modal-title">Área da Mãe da Casa</div>
+    <div class="bl-modal-sub">Essa ferramenta é só de administração — Migração de perfis</div>
+    <button class="bl-btn-rosa" onclick="window.loginGoogle && window.loginGoogle()">Entrar com Google</button>
+    <p id="login-msg" style="font-size:.72rem;color:#8a6070;margin-top:14px"></p>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
 <h1>🌸 Migração Completa v4</h1>
 <p>Dados completos: datas do popular-perfis + notas do CSV. Sobe em <strong>homepage-3vx.pages.dev/migrar-guias.html</strong>.</p>
 <button id="btn" onclick="migrar()">✦ Migrar todos os perfis</button>
 <div id="lista"></div>
 <div id="log"></div>
+</div>
 <script>
 function fmtData(br){if(!br)return'';const[d,m,y]=br.split('/');if(!d||!m||!y)return'';const yy=y.length===2?'20'+y:y;return`${yy}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;}
 
@@ -165,7 +184,7 @@ async function migrar(){
       setStatus(p.email,'enviando...','aguard');
       const res=await fetch('/api/perfil',{
         method:'POST',
-        headers:{'Content-Type':'application/json','X-Admin-Password':'admin','X-User-Email':p.email},
+        headers:cabecalhosAdmin({'Content-Type':'application/json','X-User-Email':p.email}),
         body:JSON.stringify({...p, foto:'', notas:'', solicitacao:'Migração completa v4', criadoEm:Date.now()})
       });
       const json=await res.json();
@@ -180,6 +199,75 @@ async function migrar(){
   log('\n✦ Migração concluída!');
   btn.textContent='✓ Pronto';
 }
+
+window._raAoConfirmarLogin = function(logado, user) {
+  var overlay = document.getElementById('login-overlay');
+  var app = document.getElementById('app');
+  var msg = document.getElementById('login-msg');
+  var ADMIN_EMAILS = ['bolhasdeluz@gmail.com', 'annagomes.bdl@gmail.com'];
+  if (logado && user && ADMIN_EMAILS.indexOf(user.email) !== -1) {
+    overlay.classList.add('off');
+    app.style.display = 'block';
+  } else if (logado) {
+    msg.textContent = 'Essa conta não tem acesso de administradora.';
+  } else {
+    msg.textContent = '';
+  }
+};
+</script>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+
+const FIREBASE_CONFIG_PROD = {
+  apiKey: "AIzaSyDZ_vFMHZ7t7nyJWJPRfD280VZzagqY5Ws",
+  authDomain: "terreiro-bolhas-de-luz.firebaseapp.com",
+  projectId: "terreiro-bolhas-de-luz",
+  storageBucket: "terreiro-bolhas-de-luz.firebasestorage.app",
+  messagingSenderId: "179602931861",
+  appId: "1:179602931861:web:5cf336e9077334cee05b9c",
+  measurementId: "G-6Z1WED2GB1"
+};
+// ambiente de teste: usado automaticamente quando o site roda num domínio
+// de preview do Cloudflare Pages (*.pages.dev), nunca no domínio de produção
+const FIREBASE_CONFIG_STAGING = {
+  apiKey: "AIzaSyC4AXyBIhLYWQvOl83T1QP3hBa_UfFqll4",
+  authDomain: "terreiro-bolhas-de-luz-staging.firebaseapp.com",
+  projectId: "terreiro-bolhas-de-luz-staging",
+  storageBucket: "terreiro-bolhas-de-luz-staging.firebasestorage.app",
+  messagingSenderId: "637002081841",
+  appId: "1:637002081841:web:fc208a3273286d9d8c1710"
+};
+const firebaseConfig = location.hostname.endsWith('.pages.dev') ? FIREBASE_CONFIG_STAGING : FIREBASE_CONFIG_PROD;
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+window.loginGoogle = async function () {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { console.warn('login google:', e); }
+};
+
+// ID token do Firebase em cache, pra mandar nas chamadas de API administrativa
+// em vez da palavra "admin" fixa (falha de segurança corrigida)
+let _adminIdTokenCache = '';
+async function _atualizarAdminIdToken(user) {
+  try {
+    _adminIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : '';
+  } catch (e) { console.warn('_atualizarAdminIdToken:', e); _adminIdTokenCache = ''; }
+}
+function cabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_adminIdTokenCache) h['Authorization'] = 'Bearer ' + _adminIdTokenCache;
+  return h;
+}
+window.cabecalhosAdmin = cabecalhosAdmin;
+
+onAuthStateChanged(auth, async (user) => {
+  await _atualizarAdminIdToken(user);
+  window._raAoConfirmarLogin(!!user, user);
+});
 </script>
 </body>
 </html>

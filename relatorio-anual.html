@@ -489,7 +489,7 @@ function salvarPremissasPrevisao() {
   if (status) status.textContent = 'Salvando…';
   fetch('/api/dados?chave=previsao2027', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+    headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(nova)
   })
     .then(function(r){ if (!r.ok) throw new Error('falhou'); return r.json(); })
@@ -1811,8 +1811,28 @@ window.loginGoogle = async function () {
 };
 window.logoutGoogle = function () { signOut(auth); };
 
+// ID token do Firebase em cache, pra mandar nas chamadas de API administrativa
+// em vez da palavra "admin" fixa (falha de segurança corrigida) — renovado
+// a cada login e a cada 50min (o token expira em 1h)
+let _adminIdTokenCache = '';
+async function _atualizarAdminIdToken() {
+  try {
+    const user = window._blCurrentUser;
+    _adminIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : '';
+  } catch (e) { console.warn('_atualizarAdminIdToken:', e); _adminIdTokenCache = ''; }
+}
+window._atualizarAdminIdToken = _atualizarAdminIdToken;
+setInterval(_atualizarAdminIdToken, 50 * 60 * 1000);
+function cabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_adminIdTokenCache) h['Authorization'] = 'Bearer ' + _adminIdTokenCache;
+  return h;
+}
+window.cabecalhosAdmin = cabecalhosAdmin;
+
 onAuthStateChanged(auth, async (user) => {
   window._blCurrentUser = user;
+  await _atualizarAdminIdToken();
   if (user) await blCarregarPerfil(user.email);
   else window._blPerfilData = {};
   window.blAtualizarBoasVindas?.();

@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/camiseta
 // Venda de camisetas do terreiro — mesmo molde da rifa (KV MENU_DATA, só um
 // produto "ativo" por vez, pagamento automático via InfinitePay com fallback
@@ -18,7 +19,6 @@
 // pedidos de produtos encerrados não aparecem mais na lista de "aguardando
 // entrega" da admin (só o ativo).
 
-const ADMIN_PASSWORD = 'admin';
 const PIX_CHAVE = 'bolhasdeluz@gmail.com';
 // mesma conta/handle já usado pela rifa — ver nota equivalente em rifa.js
 const INFINITEPAY_HANDLE = 'bolhasdeluz';
@@ -321,7 +321,7 @@ export async function onRequest(context) {
 
   const method = request.method;
   const url = new URL(request.url);
-  const isAdmin = request.headers.get('X-Admin-Password') === ADMIN_PASSWORD;
+  const isAdmin = await ehAdmin(request, env);
 
   try {
     // GET — pública: produto ativo (sem os pedidos). Admin: com os pedidos.

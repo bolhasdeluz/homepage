@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/sessoes
 // CRUD de sessões via KV (SESSOES_KV)
 // Escrita protegida pelo mesmo cabeçalho X-Admin-Password usado nos outros
@@ -14,7 +15,6 @@
 // antes dessa integração. Se as variáveis não estiverem configuradas, o
 // CRUD funciona normalmente e a sincronização é apenas ignorada.
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -45,7 +45,7 @@ export async function onRequest(context) {
       return json(sessoes);
     }
 
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return json({ error: 'Não autorizado' }, 403);
     }
     const body = await request.json();

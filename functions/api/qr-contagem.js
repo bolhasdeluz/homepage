@@ -1,10 +1,10 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/qr-contagem
 // Consulta as leituras dos links curtos de QR code (/ir/:slug), guardadas
 // em "qr:leitura:<slug>:<timestamp>-<rand>" no KV MENU_DATA. Retorna, por
 // slug, a lista de horários de leitura (mais recente primeiro) — a
 // contagem é só o tamanho dessa lista. Só admin.
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -25,7 +25,7 @@ export async function onRequest(context) {
   if (request.method !== 'GET') {
     return json({ error: 'Método não suportado' }, 405);
   }
-  if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+  if (!(await ehAdmin(request, env))) {
     return json({ error: 'Não autorizado' }, 403);
   }
 

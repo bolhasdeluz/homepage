@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // functions/api/seed-staging-perfis.js
 // Importação dos perfis (perfil:<email>, dentro do MENU_DATA) filtrada por
 // GRUPO — separada do /api/seed-staging genérico porque aqui precisa olhar
@@ -10,7 +11,6 @@
 //    MENU_DATA_STAGING, em lotes pequenos (mesma ideia do seed-staging.js —
 //    evita um request só tentando copiar tudo de uma vez e estourando a
 //    cota de escrita). Repete a chamada com o cursor devolvido até "terminou".
-const ADMIN_PASSWORD = 'admin';
 const LOTE = 20;
 const GRUPOS_LEGADO_PARA_ASSISTENCIA = new Set(['tamboreiro', 'amigos', 'familia']);
 
@@ -67,7 +67,7 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+  if (!(await ehAdmin(request, env))) {
     return json({ erro: 'Não autorizado' }, 401);
   }
   const url = new URL(request.url);

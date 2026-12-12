@@ -1,4 +1,4 @@
-const ADMIN_PASSWORD = 'admin';
+import { ehAdmin } from '../_lib/admin-auth.js';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -299,7 +299,7 @@ export async function onRequest(context) {
 
   const url = new URL(request.url);
   const adminPwd = request.headers.get('X-Admin-Password');
-  const isAdmin = adminPwd === ADMIN_PASSWORD;
+  const isAdmin = await ehAdmin(request, env);
 
   // GET ?aniversarios=1 — público, só nome + mês/dia de quem tem data de
   // nascimento cadastrada (perfil ativo). Alimenta o card "Aniversariantes
