@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/textos
 // CRUD de "Textos" (doutrina, instruções, lembretes, normas etc.) via KV
 // (MENU_DATA, prefixo "texto:") — mesmo padrão de sessoes.js, mas sem
@@ -5,7 +6,6 @@
 // aplicada no cliente, igual já acontece com sessões e avisos); escrita
 // protegida por X-Admin-Password.
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -58,7 +58,7 @@ export async function onRequest(context) {
       return json(textos);
     }
 
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return json({ error: 'Não autorizado' }, 403);
     }
     const body = await request.json();

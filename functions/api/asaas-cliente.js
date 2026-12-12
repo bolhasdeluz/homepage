@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 /**
  * Consulta um "cliente" do Asaas pelo ID — usado na fase de teste da
  * automação de mensalidade via PIX, pra confirmar se o registro de cliente
@@ -8,7 +9,6 @@
  * Só admin — não expõe isso pra ninguém de fora.
  */
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -22,7 +22,7 @@ export async function onRequestOptions() {
 
 export async function onRequestGet(context) {
   const { request, env } = context;
-  if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+  if (!(await ehAdmin(request, env))) {
     return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
   }
   const url = new URL(request.url);

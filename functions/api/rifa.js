@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/rifa
 // Gerenciamento de rifas — reaproveita o KV MENU_DATA (já usado por perfil.js
 // e menu.js) em vez de pedir uma binding nova, guardando cada rifa em
@@ -22,7 +23,6 @@
 // admin confirma pagamento de um número com e-mail) e lembrete (ação
 // "lembrar-pagamento", quando o pagamento não foi localizado).
 
-const ADMIN_PASSWORD = 'admin';
 const PIX_CHAVE = 'bolhasdeluz@gmail.com';
 // "InfiniteTag" da conta do terreiro no InfinitePay (sem o "$") — usado pra
 // criar o link de pagamento automático na compra digital. Diferente do
@@ -398,7 +398,7 @@ export async function onRequest(context) {
 
   const method = request.method;
   const url = new URL(request.url);
-  const isAdmin = request.headers.get('X-Admin-Password') === ADMIN_PASSWORD;
+  const isAdmin = await ehAdmin(request, env);
 
   try {
     // GET — pública: rifa ativa. Com ?historico=1 (só admin): todas as rifas.

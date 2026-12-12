@@ -6057,6 +6057,50 @@ fetch('/api/versao').then(r => r.ok ? r.json() : null).then(dados => {
 // login de admin por senha, sem precisar do Google — a senha em si só existe
 // no servidor (variável de ambiente), o cliente só guarda "entrou ou não"
 let adminSenhaAtiva = localStorage.getItem('adminSenhaAtiva') === '1';
+// a senha digitada de verdade, guardada só pra poder reenviar ela nas
+// chamadas de API administrativas (ver cabecalhosAdmin) — antes o site
+// mandava a palavra "admin" fixa em todo lugar, que é a falha corrigida
+let adminSenhaValor = localStorage.getItem('adminSenhaValor') || '';
+// ID token do Firebase em cache — atualizado sempre que o login muda (ver
+// _atualizarAdminIdToken, chamada pelo onAuthStateChanged do módulo) e a
+// cada 50min (o token expira em 1h). Prioridade sobre a senha: cobre quem
+// já tá logada com a conta Google de admin e nunca digitou senha nenhuma
+let _adminIdTokenCache = '';
+async function _atualizarAdminIdToken() {
+  try {
+    const user = window.currentUser;
+    _adminIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : '';
+  } catch (e) { console.warn('_atualizarAdminIdToken:', e); _adminIdTokenCache = ''; }
+  _sincronizarHeadersAdminRegistrados();
+}
+window._atualizarAdminIdToken = _atualizarAdminIdToken;
+setInterval(_atualizarAdminIdToken, 50 * 60 * 1000);
+// cabeçalhos pra chamar uma API administrativa — ID token de verdade (se
+// tiver) ou a senha única digitada, nunca mais a palavra "admin" fixa
+function cabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_adminIdTokenCache) { h['Authorization'] = 'Bearer ' + _adminIdTokenCache; return h; }
+  if (adminSenhaAtiva && adminSenhaValor) h['X-Admin-Password'] = adminSenhaValor;
+  return h;
+}
+window.cabecalhosAdmin = cabecalhosAdmin;
+// alguns lugares do site guardam um objeto de headers fixo (ex: RIFA_ADMIN_HEADERS)
+// reaproveitado em muitas chamadas — em vez de editar cada chamada uma por
+// uma, registra o objeto aqui e ele é mantido sincronizado com a credencial
+// atual toda vez que ela muda (login, logout, renovação do token)
+const _adminHeaderObjetosRegistrados = [];
+function _registrarHeadersAdmin(obj) {
+  _adminHeaderObjetosRegistrados.push(obj);
+  _sincronizarHeadersAdminRegistrados();
+  return obj;
+}
+function _sincronizarHeadersAdminRegistrados() {
+  _adminHeaderObjetosRegistrados.forEach(h => {
+    delete h['X-Admin-Password'];
+    delete h['Authorization'];
+    Object.assign(h, cabecalhosAdmin());
+  });
+}
 // enquanto estiver simulando outro perfil (menu "Simular como"), nunca conta
 // como admin — mesmo a admin de verdade estando logada por trás, a visão
 // simulada tem que mostrar exatamente o que aquele tipo de perfil veria,
@@ -6068,6 +6112,9 @@ function souAdminAtivo(user) {
 function logoutSenhaAdmin() {
   adminSenhaAtiva = false;
   localStorage.removeItem('adminSenhaAtiva');
+  adminSenhaValor = '';
+  localStorage.removeItem('adminSenhaValor');
+  _sincronizarHeadersAdminRegistrados();
   tvPararEdicaoAoTrocarPessoa();
   window.ajustarTopoFixo?.();
   showPage('inicio');
@@ -6651,7 +6698,7 @@ async function mcSalvar() {
   try {
     const res = await fetch('/api/membros', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ membrosTodos, membrosEntrada, membrosSaida }),
     });
     if (!res.ok) throw new Error('falhou');
@@ -6677,7 +6724,7 @@ async function pushEnviarAdmin() {
     const corpoReq = destino === 'todos' ? { todos: true, titulo, corpo } : { email: emailAdmin, titulo, corpo };
     const res = await fetch('/api/push-send', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(corpoReq),
     });
     const data = await res.json();
@@ -6726,7 +6773,7 @@ async function adminCarregarAcessos() {
   if (!corpo) return;
   corpo.textContent = 'Carregando...';
   try {
-    const res = await fetch('/api/visita?dias=7', { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch('/api/visita?dias=7', { headers: cabecalhosAdmin() });
     const data = await res.json();
     if (!res.ok) { corpo.textContent = 'Não consegui carregar os acessos.'; return; }
     const ordemPaginas = Object.keys(data.paginas).sort((a, b) => {
@@ -6775,7 +6822,7 @@ async function adminCarregarQr() {
   btn.style.display = 'none';
   document.getElementById('admin-qr-leituras').style.display = 'none';
   try {
-    const res = await fetch('/api/qr-contagem', { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch('/api/qr-contagem', { headers: cabecalhosAdmin() });
     if (res.ok) {
       const porSlug = await res.json();
       adminLeiturasQr = porSlug.banner || [];
@@ -6813,7 +6860,7 @@ async function qrCriarNovo() {
   try {
     const res = await fetch('/api/qr-slugs', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ acao: 'criar', slug: nome, destino, label: nome }),
     });
     const data = await res.json();
@@ -6830,8 +6877,8 @@ async function qrCarregarCriados() {
   wrap.innerHTML = '<div style="font-family:\'Crimson Pro\',serif;font-style:italic;color:var(--text-dim);font-size:.82rem;margin-top:10px">Carregando...</div>';
   try {
     const [resSlugs, resContagem] = await Promise.all([
-      fetch('/api/qr-slugs', { headers: { 'X-Admin-Password': 'admin' } }),
-      fetch('/api/qr-contagem', { headers: { 'X-Admin-Password': 'admin' } }),
+      fetch('/api/qr-slugs', { headers: cabecalhosAdmin() }),
+      fetch('/api/qr-contagem', { headers: cabecalhosAdmin() }),
     ]);
     const { itens } = await resSlugs.json();
     const porSlug = resContagem.ok ? await resContagem.json() : {};
@@ -6863,7 +6910,7 @@ async function qrRemoverCriado(slug) {
   try {
     await fetch('/api/qr-slugs', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ acao: 'remover', slug }),
     });
     await qrCarregarCriados();
@@ -7220,7 +7267,7 @@ function avRenderLista() {
 async function avSalvar() {
   await fetch('/api/avisos', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+    headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(avisosData)
   });
 }
@@ -7254,7 +7301,7 @@ async function iniciarSimulacao() {
   const group = document.getElementById('sim-filhas-group');
   group.innerHTML = '';
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: {'X-Admin-Password':'admin'} });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const perfis = await res.json();
     perfis.filter(p => p.ativo !== false).forEach(p => {
       const opt = document.createElement('option');
@@ -7342,7 +7389,7 @@ function mudarSimulacao(valor) {
     // email específico — busca perfil real. Manda a senha de admin pra essa
     // busca não disparar o e-mail de "login" lá no servidor — simular visão
     // não é a pessoa entrando de verdade
-    fetch(`/api/perfil?email=${encodeURIComponent(valor)}`, { headers: { 'X-Admin-Password': 'admin' } })
+    fetch(`/api/perfil?email=${encodeURIComponent(valor)}`, { headers: cabecalhosAdmin() })
       .then(r => r.json())
       .then(p => {
         // uid salvo no perfil (guardado no primeiro login real dessa pessoa depois desse
@@ -7471,7 +7518,7 @@ async function carregarFilhasAdmin() {
   if (!grid) return;
   grid.innerHTML = '<div class="admin-filhas-vazio">Carregando...</div>';
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: {'X-Admin-Password':'admin'} });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     _filhasAdminCache = await res.json();
   } catch(e) {
     _filhasAdminCache = [];
@@ -7526,7 +7573,7 @@ function csvEscape(v) {
 // que faz o Excel abrir acento/cedilha certo em vez de virar caractere errado
 async function exportarPerfisCSV() {
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: {'X-Admin-Password':'admin'} });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const perfis = await res.json();
     if (!perfis.length) { alert('Nenhum perfil pra exportar.'); return; }
 
@@ -7600,7 +7647,7 @@ async function apagarPerfilAdmin(email) {
   try {
     const res = await fetch('/api/perfil', {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ email }),
     });
     if (!res.ok) { alert('Não consegui apagar — tenta de novo.'); return; }
@@ -7632,8 +7679,8 @@ async function abrirFicha(email) {
   document.getElementById('mf-body-historico').style.display = 'none';
   try {
     const [pr, hr] = await Promise.all([
-      fetch(`/api/perfil?email=${encodeURIComponent(email)}`,{headers:{'X-Admin-Password':'admin'}}),
-      fetch(`/api/perfil?historico=${encodeURIComponent(email)}`,{headers:{'X-Admin-Password':'admin'}})
+      fetch(`/api/perfil?email=${encodeURIComponent(email)}`,{headers: cabecalhosAdmin()}),
+      fetch(`/api/perfil?historico=${encodeURIComponent(email)}`,{headers: cabecalhosAdmin()})
     ]);
     const perfil = await pr.json();
     const hist   = await hr.json();
@@ -7681,7 +7728,7 @@ async function abrirFicha(email) {
 
 async function atualizarMarcoAdmin(email, marcoKey, valor) {
   try {
-    const res = await fetch(`/api/perfil?email=${encodeURIComponent(email)}`, { headers: {'X-Admin-Password':'admin'} });
+    const res = await fetch(`/api/perfil?email=${encodeURIComponent(email)}`, { headers: cabecalhosAdmin() });
     const perfil = await res.json();
     if (!perfil.historia) perfil.historia = {};
     perfil.historia[marcoKey] = valor;
@@ -7691,7 +7738,7 @@ async function atualizarMarcoAdmin(email, marcoKey, valor) {
     if (m) m.data = valor;
     await fetch('/api/perfil', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ ...perfil, email, solicitacao: `Marco ${marcoKey} atualizado: ${valor}` })
     });
   } catch(e) { console.error('Erro ao atualizar marco:', e); }
@@ -7775,7 +7822,7 @@ async function cpEnviarEmailDesativacao() {
     const motivo = document.getElementById('cp-motivo_saida')?.value.trim() || '';
     const res = await fetch('/api/perfil', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ email, enviarDesativacao: true, motivo }),
     });
     const data = await res.json().catch(() => ({}));
@@ -7802,7 +7849,7 @@ let _perfisCasaCache = [];
 async function carregarListaNomesCasa() {
   if (_listaNomesCasaCarregada) return;
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const perfis = await res.json();
     if (!Array.isArray(perfis)) return;
     _perfisCasaCache = perfis;
@@ -7856,7 +7903,7 @@ function abrirCriarPerfil(emailParaEditar) {
     document.getElementById('criar-modal-titulo').textContent = 'Editar Perfil';
     Promise.all([
       listaPronta,
-      fetch(`/api/perfil?email=${encodeURIComponent(emailParaEditar)}`, { headers: {'X-Admin-Password':'admin'} }).then(r => r.json())
+      fetch(`/api/perfil?email=${encodeURIComponent(emailParaEditar)}`, { headers: cabecalhosAdmin() }).then(r => r.json())
     ]).then(([, p]) => {
       cpPerfilOriginal = p;
       preencherFormPerfil(p);
@@ -7952,7 +7999,7 @@ async function salvarPerfilAdmin() {
   try {
     const res = await fetch('/api/perfil', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin', 'X-User-Email': email },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json', 'X-User-Email': email }),
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -8006,7 +8053,7 @@ async function carregarListaReenvio() {
   const sel = document.getElementById('ap-reenviar-select');
   sel.innerHTML = '<option value="">Carregando...</option>';
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const perfis = await res.json();
     if (!Array.isArray(perfis) || !perfis.length) { sel.innerHTML = '<option value="">Nenhum perfil cadastrado ainda</option>'; return; }
     const ordenados = perfis.filter(p => p.email).sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR'));
@@ -8031,7 +8078,7 @@ async function reenviarParaPerfilSelecionado() {
   try {
     const res = await fetch('/api/perfil', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ email, enviarBoasVindas, darAcessoCalendario, darAcessoDrive })
     });
     const data = await res.json();
@@ -8067,7 +8114,7 @@ async function salvarAdicionarPessoa() {
   try {
     const res = await fetch('/api/perfil', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin', 'X-User-Email': email },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json', 'X-User-Email': email }),
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -8148,7 +8195,7 @@ async function saveMenu() {
   try {
     const res = await fetch(API, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(menuData)
     });
     const data = await res.json();
@@ -8457,6 +8504,9 @@ async function checkAdminSenha(){
       tvPararEdicaoAoTrocarPessoa(); // sai da edição de quem estava logada antes de trocar
       adminSenhaAtiva = true;
       localStorage.setItem('adminSenhaAtiva', '1');
+      adminSenhaValor = senha;
+      localStorage.setItem('adminSenhaValor', senha);
+      _sincronizarHeadersAdminRegistrados();
       padraoSenhaAtiva = false;
       localStorage.removeItem('padraoSenhaAtiva');
       document.getElementById('admin-senha-overlay').classList.remove('open');
@@ -9019,7 +9069,7 @@ function calCloseModal() { document.getElementById('cal-modal-overlay').style.di
 
 // ═══════════════════════════ RIFA ═══════════════════════════════════════
 const RIFA_API = '/api/rifa';
-const RIFA_ADMIN_HEADERS = { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' };
+const RIFA_ADMIN_HEADERS = _registrarHeadersAdmin({ 'Content-Type': 'application/json' });
 let rifaAtual = null;
 let rifaModo = null; // null | 'atribuir' | 'lote'
 let rifaSelecionados = new Set();
@@ -10845,7 +10895,7 @@ async function adminExportarDadosRifa() {
   const setStatus = (txt, cor) => { if (status) { status.textContent = txt; status.style.color = cor || ''; } };
   setStatus('⏳ Buscando dados da rifa...');
   try {
-    const res = await fetch('/api/rifa?historico=1', { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch('/api/rifa?historico=1', { headers: cabecalhosAdmin() });
     if (!res.ok) {
       // mostra o erro de verdade que veio do servidor (rifa.js devolve
       // {error: e.message} em qualquer falha) em vez de um texto genérico —
@@ -11283,7 +11333,7 @@ function calVerProximasSessoes() { calFecharInfo(); showPage('calendario'); }
 // cabeçalho padrão dos endpoints administrativos do site — o botão de editar/
 // excluir só aparece pra quem já está logada como admin de verdade (calGetGrupo
 // === 'admin'), então não faz sentido pedir uma senha extra digitada na hora
-const CAL_ADMIN_HEADERS = { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' };
+const CAL_ADMIN_HEADERS = _registrarHeadersAdmin({ 'Content-Type': 'application/json' });
 
 async function calSalvar() {
   const nome = document.getElementById('cal-fNome').value.trim();
@@ -13099,7 +13149,7 @@ document.addEventListener('DOMContentLoaded', () => {});
 // principal. Mesmo padrão de visibilidade por grupo das sessões (calGetGrupo),
 // guardado via /api/textos (KV, prefixo "texto:") ──────────────────────
 const TEXTOS_API = '/api/textos';
-const TEXTOS_ADMIN_HEADERS = { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' };
+const TEXTOS_ADMIN_HEADERS = _registrarHeadersAdmin({ 'Content-Type': 'application/json' });
 const TEXTOS_CATEGORIAS = [
   { id: 'doutrina',   label: '📜 Doutrina',                          cor: '#6a4fa0' },
   { id: 'instrucao',  label: '🕯️ Instrução Ritualística / Preceito', cor: '#2f6fb3' },
@@ -14302,7 +14352,7 @@ async function guiasLoad() {
   grid.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim);font-family:\'Crimson Pro\',serif;font-style:italic"><div class="spinner" style="border-color:rgba(196,57,107,.15);border-top-color:var(--rosa);width:24px;height:24px;margin:0 auto 12px"></div>Carregando...</div>';
 
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: {'X-Admin-Password':'admin'} });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const todos = await res.json();
     // a lista mostra todo mundo ativo — só os detalhes dos guias no painel
     // (abaixo, em guiasRenderPainel) ficam condicionados a visivelGuias
@@ -14405,7 +14455,7 @@ async function qfLoad() {
   if (!lista) return;
   lista.innerHTML = '<div class="cal-empty">Carregando...</div>';
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const todos = await res.json();
     qfDados = todos.filter(p => p.nome && p.ativo !== false && QF_CARGOS_PERMITIDOS.includes(p.cargo));
     qfSelecionados = new Set(qfDados.map(p => p.email));
@@ -14720,7 +14770,7 @@ async function adminExportarDadosPerfis() {
   setStatus('⏳ Buscando dados...');
   try {
     const [perfisRes, lancamentosRes, caixaRes, agPessoasRes, agPgtosRes, vinculoRes] = await Promise.all([
-      fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } }),
+      fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() }),
       fetch('/api/dados?chave=lancamentos'),
       fetch('/api/dados?chave=caixa'),
       fetch('/api/dados?chave=ag_pessoas'),
@@ -14794,7 +14844,7 @@ async function pgLoad() {
   const tbody = document.querySelector('#pg-tabela tbody');
   if (tbody) tbody.innerHTML = '<tr><td class="pg-col-fixa">Carregando...</td></tr>';
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const todos = await res.json();
     pgDados = todos.filter(p => p.nome);
     pgColunasVisiveis = new Set(PG_COLUNAS.map(c => c.key));
@@ -14837,7 +14887,7 @@ async function pgSalvarPerfil(p) {
   try {
     const res = await fetch('/api/perfil', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin', 'X-User-Email': p.email },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json', 'X-User-Email': p.email }),
       body: JSON.stringify({ ...p, solicitacao: 'Editado pelo admin via Planilha Geral' })
     });
     const data = await res.json();
@@ -14871,7 +14921,7 @@ async function adminNovosVerificar() {
   const banner = document.getElementById('admin-novos-banner');
   if (!banner) return;
   try {
-    const res = await fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     if (!res.ok) return;
     const todos = await res.json();
     // exige um "@" de verdade no e-mail — já apareceu lixo de dados antigo
@@ -14936,7 +14986,7 @@ async function adminNovosMarcarRevisado(i) {
   try {
     await fetch('/api/perfil', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin', 'X-User-Email': p.email },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json', 'X-User-Email': p.email }),
       body: JSON.stringify({ ...p, grupo: grupoEscolhido, revisadoAdmin: true, solicitacao: 'Revisão de grupo de acesso (login novo)' }),
     });
   } catch (e) {}
@@ -18694,7 +18744,7 @@ async function tvAdminRenomearArquivo() {
         try {
           const resp = await fetch('/api/gerenciar-arquivo-github', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+            headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ acao: 'renomear', caminho, novoNome: novoNome.trim() }),
           });
           const dados = await resp.json();
@@ -18734,7 +18784,7 @@ async function tvAdminExcluirArquivo() {
         try {
           const resp = await fetch('/api/gerenciar-arquivo-github', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+            headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ acao: 'excluir', caminho }),
           });
           const dados = await resp.json();
@@ -19615,7 +19665,7 @@ async function tvAdminVincularUidsAntigos() {
   if (status) status.textContent = '';
   try {
     const [perfis, mapaNomes] = await Promise.all([
-      fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } }).then(r => r.json()),
+      fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() }).then(r => r.json()),
       window._buscarUidsPorNome ? window._buscarUidsPorNome() : {},
     ]);
     const normalizar = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -19627,7 +19677,7 @@ async function tvAdminVincularUidsAntigos() {
       if (candidatos.length === 1) {
         await fetch('/api/perfil', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+          headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ ...perfil, uid: candidatos[0], solicitacao: 'Vínculo automático de uid (migração admin)' })
         });
         vinculados++;
@@ -19658,7 +19708,7 @@ async function tvAdminMontarSelectsVincular() {
   if (!selPerfil || !selCandidato || selPerfil.dataset.montado) return;
   selPerfil.dataset.montado = '1';
   const [perfis, candidatos] = await Promise.all([
-    fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } }).then(r => r.json()).catch(() => []),
+    fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() }).then(r => r.json()).catch(() => []),
     window._buscarTodosUidsComNome ? window._buscarTodosUidsComNome() : [],
   ]);
   const semUid = perfis.filter(p => !p.uid).sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email));
@@ -19676,11 +19726,11 @@ async function tvAdminVincularManual() {
   const status = document.getElementById('tv-admin-vincular-status');
   if (!selPerfil?.value || !selCandidato?.value) { if (status) status.textContent = 'Escolhe a conta e o registro pra vincular.'; return; }
   try {
-    const res = await fetch(`/api/perfil?email=${encodeURIComponent(selPerfil.value)}`, { headers: { 'X-Admin-Password': 'admin' } });
+    const res = await fetch(`/api/perfil?email=${encodeURIComponent(selPerfil.value)}`, { headers: cabecalhosAdmin() });
     const perfil = await res.json();
     await fetch('/api/perfil', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ ...perfil, uid: selCandidato.value, solicitacao: 'Vínculo manual de uid (admin)' })
     });
     if (status) status.textContent = `✔ ${selPerfil.value} vinculado manualmente.`;
@@ -22751,7 +22801,7 @@ window.lgCarregar = async function() {
   lista.innerHTML = '<div class="cal-empty">Carregando...</div>';
   try {
     const [perfisRes, sessoesRes] = await Promise.all([
-      fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } }),
+      fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() }),
       fetch('/api/sessoes')
     ]);
     const perfis = await perfisRes.json();
@@ -22866,7 +22916,7 @@ window.rfCarregar = async function() {
     controller = new AbortController();
     timeoutId = setTimeout(() => controller.abort(), 15000);
     if (el) el.innerHTML = '<div class="rc-vazio">Buscando perfis...</div>';
-    const res = await fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' }, signal: controller.signal });
+    const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin(), signal: controller.signal });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const dados = await res.json();
     rfPerfis = Array.isArray(dados) ? dados.filter(p => p && p.nome) : [];
@@ -23418,9 +23468,9 @@ async function rvCarregar() {
   el.innerHTML = '<div class="rc-vazio">Carregando...</div>';
   try {
     const [resVisita, resQr, resSlugs] = await Promise.all([
-      fetch(`/api/visita?dias=${rvDias}`, { headers: { 'X-Admin-Password': 'admin' } }),
-      fetch('/api/qr-contagem', { headers: { 'X-Admin-Password': 'admin' } }),
-      fetch('/api/qr-slugs', { headers: { 'X-Admin-Password': 'admin' } }),
+      fetch(`/api/visita?dias=${rvDias}`, { headers: cabecalhosAdmin() }),
+      fetch('/api/qr-contagem', { headers: cabecalhosAdmin() }),
+      fetch('/api/qr-slugs', { headers: cabecalhosAdmin() }),
     ]);
     if (!resVisita.ok) {
       const erro = await resVisita.json().catch(() => ({}));
@@ -24891,7 +24941,7 @@ async function renderDashTerreiro() {
 
   try {
     const [perfisRes, sessoesRes] = await Promise.all([
-      fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } }),
+      fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() }),
       fetch('/api/sessoes'),
     ]);
     const perfis = await perfisRes.json();
@@ -25435,7 +25485,7 @@ window.toggleTimelineItem = async function(key) {
     headers:{
       'Content-Type':'application/json',
       'X-User-Email':emailAlvo,
-      ...(emSimulacao ? { 'X-Admin-Password': 'admin' } : {})
+      ...(emSimulacao ? cabecalhosAdmin() : {})
     },
     body:JSON.stringify(payload)
   });
@@ -25448,6 +25498,7 @@ window.toggleTimelineItem = async function(key) {
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   window.currentUser = user; // acessível pro script da notificação push, que roda fora do module
+  window._atualizarAdminIdToken?.();
 
   // identifica no contador de acessos diários quem está logada — além do
   // ping anônimo que já roda ao carregar a página (soma no total e no IP),
@@ -25747,7 +25798,7 @@ window.salvarSuaHistoria = async function() {
       headers: {
         'Content-Type': 'application/json',
         'X-User-Email': emailAlvo,
-        ...(emSimulacao ? { 'X-Admin-Password': 'admin' } : {})
+        ...(emSimulacao ? cabecalhosAdmin() : {})
       },
       body: JSON.stringify(payload)
     });

@@ -187,7 +187,7 @@ function montarPayload(p) {
 }
 
 function carregarPreview() {
-  fetch('/api/perfil?todos=1', { headers: { 'X-Admin-Password': 'admin' } })
+  fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() })
     .then(function (r) { return r.json(); })
     .then(function (dados) {
       perfisAtuais = Array.isArray(dados) ? dados : [];
@@ -250,7 +250,7 @@ function importar() {
     barra.style.width = Math.round((i / total) * 100) + '%';
     fetch('/api/perfil', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': 'admin' },
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(montarPayload(p))
     })
       .then(function (r) { if (r.ok) criados++; else falhas++; })
@@ -310,7 +310,23 @@ window.loginGoogle = async function () {
   catch (e) { console.warn('login google:', e); }
 };
 
-onAuthStateChanged(auth, (user) => {
+// ID token do Firebase em cache, pra mandar nas chamadas de API administrativa
+// em vez da palavra "admin" fixa (falha de segurança corrigida)
+let _adminIdTokenCache = '';
+async function _atualizarAdminIdToken(user) {
+  try {
+    _adminIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : '';
+  } catch (e) { console.warn('_atualizarAdminIdToken:', e); _adminIdTokenCache = ''; }
+}
+function cabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_adminIdTokenCache) h['Authorization'] = 'Bearer ' + _adminIdTokenCache;
+  return h;
+}
+window.cabecalhosAdmin = cabecalhosAdmin;
+
+onAuthStateChanged(auth, async (user) => {
+  await _atualizarAdminIdToken(user);
   window._raAoConfirmarLogin(!!user, user);
 });
 </script>

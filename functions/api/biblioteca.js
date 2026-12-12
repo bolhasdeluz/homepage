@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/biblioteca
 // -----------------------------------------------------------------------
 // Biblioteca Digital do Terreiro — catálogo dos livros físicos da casa:
@@ -17,7 +18,6 @@
 // Guardado como uma lista única em MENU_DATA (chave "biblioteca:lista") —
 // volume esperado é baixo (dezenas/poucas centenas de livros).
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -59,7 +59,7 @@ export async function onRequest(context) {
   const KV = env.MENU_DATA;
   if (!KV) return json({ error: 'KV não configurado.' }, 500);
 
-  const isAdmin = request.headers.get('X-Admin-Password') === ADMIN_PASSWORD;
+  const isAdmin = await ehAdmin(request, env);
   const userEmail = (request.headers.get('X-User-Email') || '').toLowerCase() || null;
   const method = request.method;
 

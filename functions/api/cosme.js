@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/cosme
 // Lista de inscrição pra Festa de Cosme e Damião — reaproveita o KV
 // MENU_DATA (já usado por perfil.js, menu.js e rifa.js), guardando cada
@@ -8,7 +9,6 @@
 // exigem o mesmo cabeçalho X-Admin-Password usado nos outros endpoints
 // admin do site.
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
@@ -31,7 +31,7 @@ export async function onRequest(context) {
   if (!KV) return json({ error: 'KV não configurado.' }, 500);
 
   const method = request.method;
-  const isAdmin = request.headers.get('X-Admin-Password') === ADMIN_PASSWORD;
+  const isAdmin = await ehAdmin(request, env);
 
   try {
     // LIST — GET (só admin)

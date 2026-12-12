@@ -13,7 +13,8 @@
  *          (ver asaas-webhook.js), mais recentes primeiro (admin)
  */
 
-const ADMIN_PASSWORD = 'admin';
+import { ehAdmin } from '../_lib/admin-auth.js';
+
 const CHAVES = {
   membros: 'pixcnpj_membros',
   pagamentos: 'pixcnpj_pagamentos',
@@ -30,13 +31,13 @@ export async function onRequestOptions() {
   return new Response(null, { headers: CORS });
 }
 
-function autorizado(request) {
-  return request.headers.get('X-Admin-Password') === ADMIN_PASSWORD;
+async function autorizado(request, env) {
+  return ehAdmin(request, env);
 }
 
 export async function onRequestGet(context) {
   const { request, env } = context;
-  if (!autorizado(request)) {
+  if (!(await autorizado(request, env))) {
     return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
   }
   const url = new URL(request.url);
@@ -51,7 +52,7 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-  if (!autorizado(request)) {
+  if (!(await autorizado(request, env))) {
     return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
   }
   const url = new URL(request.url);

@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/qr-slugs
 // Permite criar/remover QR codes personalizados direto do painel admin,
 // sem precisar mexer em código. Cada um vira um link curto /ir/<slug>
@@ -5,7 +6,6 @@
 // existentes do site — as leituras continuam contadas em /api/qr-contagem,
 // que já é genérico por slug.
 
-const ADMIN_PASSWORD = 'admin';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -40,7 +40,7 @@ export async function onRequest(context) {
   const { request, env } = context;
 
   if (request.method === 'OPTIONS') return new Response('', { status: 200, headers: CORS });
-  if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+  if (!(await ehAdmin(request, env))) {
     return json({ error: 'Não autorizado' }, 403);
   }
 

@@ -1,3 +1,4 @@
+import { ehAdmin } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/anotacoes-mae-de-santo
 // -----------------------------------------------------------------------
 // Anotações da Mãe de Santo, organizadas em tópicos (só texto, sem título
@@ -11,7 +12,6 @@
 // "anotacoes-mae-de-santo:lista") — mesmo molde de
 // /api/sugestoes-manual.js, volume esperado é baixo.
 
-const ADMIN_PASSWORD = 'admin';
 const TEXTO_MAX = 4000;
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -53,7 +53,7 @@ export async function onRequest(context) {
     }
 
     // escrita (POST/PUT/DELETE) — só a Mãe de Santo
-    if (request.headers.get('X-Admin-Password') !== ADMIN_PASSWORD) {
+    if (!(await ehAdmin(request, env))) {
       return json({ error: 'Não autorizado' }, 403);
     }
     const body = await request.json();
