@@ -170,9 +170,10 @@ async function carregarReal(){
 // — só usada quando a própria pessoa ainda não aparece na lista pública
 // (?gira=1 só traz quem já tem nome salvo) e precisa entrar na roda agora
 const GRUPOS_LEGADO_PARA_ASSISTENCIA=new Set(['tamboreiro','amigos','familia']);
+const CARGOS_CAMBONAGEM=new Set(['cambona','ogaygua']);
 function calcularPapel(perfil){
   if(!perfil) return 'assistencia';
-  if((perfil.cargo||'').trim().toLowerCase()==='cambona') return 'cambona';
+  if(CARGOS_CAMBONAGEM.has((perfil.cargo||'').trim().toLowerCase())) return 'cambona';
   const g = perfil.ativo===false ? 'visitante' : (perfil.grupo||'visitante');
   const efetivo = GRUPOS_LEGADO_PARA_ASSISTENCIA.has(g) ? 'assistencia' : g;
   return efetivo==='filhas' ? 'corrente' : 'assistencia';

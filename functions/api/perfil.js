@@ -52,11 +52,13 @@ function grupoEfetivoDoPerfil(p) {
 }
 
 // onde cada boneco fica na roda da Nossa Terreirinha: quem tem o cargo de
-// Cambona fica na mesa de apoio (bebidas e velas); só quem é "filhas da
-// casa" de verdade dança na roda — visitante, assistência e qualquer
-// outro grupo ficam sentados, já que não são corrente confirmada
+// Cambona ou Ogaygua fica na mesa de apoio (bebidas e velas) — estão ali
+// pra ajudar, não pra dançar; só quem é "filhas da casa" de verdade dança
+// na roda — visitante, assistência e qualquer outro grupo ficam sentados,
+// já que não são corrente confirmada
+const GIRA_CARGOS_CAMBONAGEM = new Set(['cambona', 'ogaygua']);
 function papelNaGira(p) {
-  if ((p.cargo || '').trim().toLowerCase() === 'cambona') return 'cambona';
+  if (GIRA_CARGOS_CAMBONAGEM.has((p.cargo || '').trim().toLowerCase())) return 'cambona';
   if (grupoEfetivoDoPerfil(p) === 'filhas') return 'corrente';
   return 'assistencia';
 }
