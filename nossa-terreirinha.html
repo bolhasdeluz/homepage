@@ -305,15 +305,19 @@ function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
   if(!b){b=build(d);b.sig=sig;b.tag=document.createElement('div');b.tag.className='tag'+(d.id===window.meuId?' me':'');lab.append(b.tag);BS.set(d.id,b)}b.d=d});
  // corrente dança na roda; cambona fica de pé do lado da mesa de apoio;
  // assistência fica sentada nas cadeiras — nenhuma das duas entra na conta
- // do raio da roda (ver papelNaGira, calculado no servidor/calcularPapel)
- const corrente=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia');
+ // do raio da roda (ver papelNaGira, calculado no servidor/calcularPapel).
+ // quem escolheu tocar atabaque também sai da roda — toca de fora, não dança
+ const corrente=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao!=='atabaque');
  const cambonas=list.filter(d=>d.papel==='cambona');
  const assistencia=list.filter(d=>d.papel==='assistencia');
+ const atabaqueiros=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao==='atabaque');
  const n=corrente.length,Rr=Math.max(3.4,n*1.75/TAU);chalk.scale.set(Rr+1.1,Rr+1.1,1);
  corrente.forEach((d,i)=>{const b=BS.get(d.id),th=i/n*TAU;b.tx=Math.sin(th)*Rr;b.tz=Math.cos(th)*Rr;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  cambonas.forEach((d,i)=>{const b=BS.get(d.id);b.tx=MESA_POS.x-.9+i*.9;b.tz=MESA_POS.z+1.3;b.ty=Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  atualizarCadeiras(assistencia.length);
  assistencia.forEach((d,i)=>{const b=BS.get(d.id);b.tx=CADEIRAS_X+.6;b.tz=(i-(assistencia.length-1)/2)*1.1;b.ty=Math.PI/2;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
+ const atZ=-(Rr+2.3);
+ atabaqueiros.forEach((d,i)=>{const b=BS.get(d.id);b.tx=(i-(atabaqueiros.length-1)/2)*1.3;b.tz=atZ;b.ty=0;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  rad=Math.max(Rr,11);renderChips();for(const b of BS.values())b._t=''}
 let rad=4;
 
