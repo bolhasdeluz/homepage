@@ -42,6 +42,24 @@ function giraAvatarEfetivo(p) {
   };
 }
 
+// mesma normalização de grupo usada em index.html (GRUPOS_LEGADO_PARA_ASSISTENCIA/
+// grupoEfetivoDoPerfil) — se mudar lá, mudar aqui também
+const GIRA_GRUPOS_LEGADO_PARA_ASSISTENCIA = new Set(['tamboreiro', 'amigos', 'familia']);
+function grupoEfetivoDoPerfil(p) {
+  if (p && p.ativo === false) return 'visitante';
+  const g = p?.grupo || 'visitante';
+  return GIRA_GRUPOS_LEGADO_PARA_ASSISTENCIA.has(g) ? 'assistencia' : g;
+}
+
+// onde cada boneco fica na roda da Nossa Terreirinha: quem tem o cargo de
+// Cambona fica na mesa de apoio (bebidas e velas), quem é da assistência
+// fica sentada, todo o resto fica na roda dançando/tocando
+function papelNaGira(p) {
+  if ((p.cargo || '').trim().toLowerCase() === 'cambona') return 'cambona';
+  if (grupoEfetivoDoPerfil(p) === 'assistencia') return 'assistencia';
+  return 'corrente';
+}
+
 // --- Índice de e-mails, pra não depender de list() a cada carregamento --
 //
 // O plano Free do Cloudflare dá uma cota de list() muito menor que a de
@@ -379,7 +397,16 @@ export async function onRequest(context) {
       // "id" é só um hash do e-mail (não dá pra voltar o e-mail a partir
       // dele) — serve só pra cada pessoa logada achar o próprio boneco na
       // lista pública, sem a lista precisar expor e-mail de ninguém
-      .map(p => ({ id: hashEstavel(p.email).toString(36), nome: p.nome, giraAvatar: giraAvatarEfetivo(p) }));
+      .map(p => {
+        const papel = papelNaGira(p);
+        const giraAvatar = giraAvatarEfetivo(p);
+        // quem cambona fica na mesa com vela na mão; quem é assistência
+        // fica sentada — essas duas posições não são escolha de ninguém,
+        // então sobrescreve a ação (sem gravar, só na resposta)
+        if (papel === 'cambona') giraAvatar.acao = 'vela';
+        else if (papel === 'assistencia') giraAvatar.acao = 'sentado';
+        return { id: hashEstavel(p.email).toString(36), nome: p.nome, papel, giraAvatar };
+      });
     return new Response(JSON.stringify(bonecos), { status: 200, headers: CORS });
   }
 
