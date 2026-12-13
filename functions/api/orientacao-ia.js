@@ -76,10 +76,12 @@ Cada nota ou ideia separada nas anotações dela deve virar um item da lista. Se
 várias coisas numa frase só mas são conceitos diferentes (ex: "tragam ervas e o banho tomado"),
 pode juntar num item só se fizer sentido, ou separar se ficar mais claro. Use o bom senso.`;
 
+import { ehAdmin } from '../_lib/admin-auth.js';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Password',
 };
 
 export async function onRequestOptions() {
@@ -88,6 +90,15 @@ export async function onRequestOptions() {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+
+  // sem isso, qualquer um podia gastar a cota da chave da Anthropic batendo
+  // nesse endpoint direto, sem nem abrir o site
+  if (!(await ehAdmin(request, env))) {
+    return new Response(JSON.stringify({ error: 'Não autorizado' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json', ...corsHeaders },
+    });
+  }
 
   try {
     const body = await request.json();

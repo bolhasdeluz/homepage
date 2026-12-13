@@ -1,3 +1,4 @@
+import { emailVerificado } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/push-subscribe
 // Guarda/remove a "subscription" de push do navegador de cada pessoa (o que
 // o pushManager.subscribe() do navegador devolve: endpoint + chaves) —
@@ -6,7 +7,7 @@
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Content-Type': 'application/json',
 };
 
@@ -21,6 +22,13 @@ export async function onRequest(context) {
   const body = await request.json().catch(() => ({}));
   const email = (body.email || '').trim().toLowerCase();
   if (!email) return json({ error: 'E-mail é obrigatório.' }, 400);
+  // só o próprio e-mail, confirmado pelo ID token — sem isso, qualquer um
+  // podia registrar o próprio aparelho na lista de outra pessoa e passar a
+  // receber (ou apagar) as notificações dela
+  const quemEstaChamando = await emailVerificado(request);
+  if (!quemEstaChamando || quemEstaChamando !== email) {
+    return json({ error: 'Não autorizado' }, 401);
+  }
 
   const key = 'push:sub:' + email;
   const atuais = (await env.MENU_DATA.get(key, { type: 'json' })) || [];

@@ -2991,7 +2991,7 @@ async function pwaInscreverPush() {
     }
     await fetch('/api/push-subscribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ email, subscription: sub.toJSON() }),
     });
   } catch (e) {}
@@ -8328,6 +8328,13 @@ function showPage(name) {
     // só admin — se não for, volta pro início em vez de deixar a página aberta
     if (!souAdminAtivo(window._getCurrentUser && window._getCurrentUser())) { showPage('inicio'); return; }
     window.rcCarregar?.();
+  }
+  if (name === 'resumo') {
+    // só admin — antes esses dados (inclusive o financeiro) carregavam sozinhos
+    // assim que a página abria, pra qualquer visitante, mesmo sem login
+    if (!souAdminAtivo(window._getCurrentUser && window._getCurrentUser())) { showPage('inicio'); return; }
+    window.rmCarregarMesEscolhido?.();
+    window.rmCarregarRecado?.();
   }
   if (name === 'guias') {
     if (!guiasData.length) guiasLoad();
@@ -18694,7 +18701,7 @@ async function tvAdminSugerirComIA() {
   try {
     const imagemUrl = `https://raw.githubusercontent.com/${TV_GITHUB_REPO}/main/${caminho}`;
     const resp = await fetch('/api/classificar-objeto', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imagemUrl }),
+      method: 'POST', headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }), body: JSON.stringify({ imagemUrl }),
     });
     const dados = await resp.json();
     if (!resp.ok || dados.error) {
@@ -19017,7 +19024,7 @@ async function tvAdminLoteNovosCadastrarComIA() {
     try {
       const imagemUrl = `https://raw.githubusercontent.com/${TV_GITHUB_REPO}/main/${caminho}`;
       const resp = await fetch('/api/classificar-objeto', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imagemUrl }),
+        method: 'POST', headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }), body: JSON.stringify({ imagemUrl }),
       });
       const dados = await resp.json();
       if (!resp.ok || dados.error) { falhas++; continue; }
@@ -19569,7 +19576,7 @@ async function tvAdminAutoCatalogar(statusElId) {
         const imagemUrl = `https://raw.githubusercontent.com/${TV_GITHUB_REPO}/main/${caminho}`;
         const resp = await fetch('/api/classificar-objeto', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ imagemUrl }),
         });
         if (!resp.ok) { console.warn('tv auto-catalogar: falhou classificar', caminho); falhas++; continue; }
@@ -21601,11 +21608,11 @@ const auth = getAuth(app);
       window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
     }
 
-    // inicializa quando a página existir no DOM
-    if (document.getElementById('rm-mes-titulo')) {
-      rmCarregarMesEscolhido();
-      rmCarregarRecado();
-    }
+    // carrega os dados (inclusive o lançamento financeiro completo) só quando
+    // a admin de fato abre essa página — ver showPage('resumo') — nunca mais
+    // no carregamento da página pra qualquer visitante, nem antes de logar
+    window.rmCarregarMesEscolhido = rmCarregarMesEscolhido;
+    window.rmCarregarRecado = rmCarregarRecado;
 
     document.getElementById('rm-recado-cancelar')?.addEventListener('click', rmFecharEditarRecado);
     document.getElementById('rm-recado-salvar')?.addEventListener('click', rmSalvarRecado);
@@ -22351,7 +22358,7 @@ const auth = getAuth(app);
         const tipoKey = document.getElementById('or-inp-tipo')?.value || 'quimbanda';
         const res = await fetch('/api/orientacao-ia', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             tipo: tipoKey,
             titulo: document.getElementById('or-inp-titulo').value.trim(),

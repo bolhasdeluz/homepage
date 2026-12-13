@@ -31,6 +31,9 @@ function json(dados, status = 200) {
 const LOTE_CONTAGEM = 20;
 
 export async function onRequestGet({ request, env }) {
+  if (!(await ehAdmin(request, env))) {
+    return json({ erro: 'Não autorizado' }, 401);
+  }
   const url = new URL(request.url);
   if (url.searchParams.get('contar') !== '1') {
     return json({ erro: 'use ?contar=1 pra contar os perfis por grupo' }, 400);

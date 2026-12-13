@@ -51,11 +51,30 @@ async function enviarEmailRelatorioErro(env, { jogo, item, motivo, relatadoPor }
   }
 }
 
+// limite simples por IP, pra ninguém conseguir encher a caixa de entrada da
+// Anna (ou estourar a cota do Resend) só batendo nesse endpoint em loop —
+// esse formulário é público de propósito (qualquer jogadora pode reportar um
+// erro sem precisar logar), então a defesa aqui é por IP, não por login
+const LIMITE_POR_HORA = 5;
+async function dentroDoLimite(env, ip) {
+  if (!env.MENU_DATA || !ip) return true;
+  const chave = 'ratelimit:relatorio-erro-jogo:' + ip;
+  const atual = parseInt((await env.MENU_DATA.get(chave)) || '0', 10);
+  if (atual >= LIMITE_POR_HORA) return false;
+  await env.MENU_DATA.put(chave, String(atual + 1), { expirationTtl: 3600 });
+  return true;
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
 
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: CORS });
+
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  if (!(await dentroDoLimite(env, ip))) {
+    return new Response(JSON.stringify({ error: 'Muitos relatos em pouco tempo — tenta de novo mais tarde.' }), { status: 429, headers: CORS });
+  }
 
   let body;
   try { body = await request.json(); }
