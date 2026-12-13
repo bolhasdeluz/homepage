@@ -2,9 +2,45 @@ import { ehAdmin, emailVerificado } from '../_lib/admin-auth.js';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, X-User-Email',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Password, X-User-Email',
   'Content-Type': 'application/json',
 };
+
+// --- Boneco da Nossa Terreirinha (nossa-terreirinha.html) — mesmas opções
+// do editor no cliente; se mudar uma lista aqui, muda lá também ---------
+const GIRA_PELE = ['#f5d5bd', '#e0ac82', '#c68a5e', '#8d5a3b', '#5a3825'];
+const GIRA_ROUPA = ['#ffffff', '#dbe9ff', '#ffe3ec', '#fff1bf', '#dff3e1', '#efe3ff'];
+const GIRA_GUIA = ['#ffffff', '#2f6fd6', '#d9343f', '#f2c230', '#2e9b57', '#8a3fb5', '#1a1a1a', '#c8a27a'];
+const GIRA_CAB = ['torco', 'coque', 'curto', 'crespo'];
+const GIRA_VESTE = ['saia', 'calca'];
+const GIRA_ACOES = ['defumacao', 'polvora', 'sineta', 'atabaque', 'palma', 'cantando', 'vela', 'rezando', 'girando', 'flores', 'saudando'];
+
+function hashEstavel(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+const HEX_COR = /^#[0-9a-fA-F]{6}$/;
+function giraAvatarValido(g) {
+  return !!g && HEX_COR.test(g.pele) && HEX_COR.test(g.roupa) && HEX_COR.test(g.guia)
+    && GIRA_CAB.includes(g.cab) && GIRA_VESTE.includes(g.veste) && GIRA_ACOES.includes(g.acao);
+}
+
+// aparência padrão determinística (mesmo e-mail sempre dá o mesmo boneco),
+// pra toda perfil ativa já aparecer na roda mesmo antes de personalizar
+function giraAvatarEfetivo(p) {
+  if (giraAvatarValido(p.giraAvatar)) return p.giraAvatar;
+  const h = hashEstavel(p.email || p.nome || '');
+  return {
+    pele: GIRA_PELE[h % GIRA_PELE.length],
+    roupa: '#ffffff',
+    guia: GIRA_GUIA[Math.floor(h / 7) % GIRA_GUIA.length],
+    cab: GIRA_CAB[Math.floor(h / 11) % GIRA_CAB.length],
+    veste: GIRA_VESTE[Math.floor(h / 13) % GIRA_VESTE.length],
+    acao: GIRA_ACOES[Math.floor(h / 17) % GIRA_ACOES.length],
+  };
+}
 
 // --- Índice de e-mails, pra não depender de list() a cada carregamento --
 //
@@ -324,6 +360,27 @@ export async function onRequest(context) {
       })
       .filter(a => a.mes >= 1 && a.mes <= 12 && a.dia >= 1 && a.dia <= 31);
     return new Response(JSON.stringify(aniversariantes), { status: 200, headers: CORS });
+  }
+
+  // GET ?gira=1 — público, alimenta a roda de bonequinhos da Nossa
+  // Terreirinha (nossa-terreirinha.html): só nome + a aparência/ação do
+  // boneco de cada perfil ativo, nunca história/guias/notas/e-mail. Quem
+  // ainda não escolheu nada ganha uma aparência padrão, sorteada de forma
+  // estável a partir do e-mail (sempre a mesma pra ela, mas sem precisar
+  // gravar nada até o primeiro "Pronto" de verdade)
+  if (request.method === 'GET' && url.searchParams.get('gira') === '1') {
+    const emails = await perfilIndiceObter(env.MENU_DATA);
+    const perfis = await Promise.all(emails.map(async email => {
+      const val = await env.MENU_DATA.get('perfil:' + email);
+      return val ? JSON.parse(val) : null;
+    }));
+    const bonecos = perfis
+      .filter(p => p && p.nome && p.ativo !== false)
+      // "id" é só um hash do e-mail (não dá pra voltar o e-mail a partir
+      // dele) — serve só pra cada pessoa logada achar o próprio boneco na
+      // lista pública, sem a lista precisar expor e-mail de ninguém
+      .map(p => ({ id: hashEstavel(p.email).toString(36), nome: p.nome, giraAvatar: giraAvatarEfetivo(p) }));
+    return new Response(JSON.stringify(bonecos), { status: 200, headers: CORS });
   }
 
   // GET ?todos=1 — admin lista todos os perfis
