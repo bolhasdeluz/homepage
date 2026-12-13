@@ -11,9 +11,9 @@ const CORS = {
 const GIRA_PELE = ['#f5d5bd', '#e0ac82', '#c68a5e', '#8d5a3b', '#5a3825'];
 const GIRA_ROUPA = ['#ffffff', '#dbe9ff', '#ffe3ec', '#fff1bf', '#dff3e1', '#efe3ff'];
 const GIRA_GUIA = ['#ffffff', '#2f6fd6', '#d9343f', '#f2c230', '#2e9b57', '#8a3fb5', '#1a1a1a', '#c8a27a'];
-const GIRA_CAB = ['torco', 'coque', 'curto', 'crespo'];
+const GIRA_CAB = ['torco', 'coque', 'curto', 'crespo', 'longo'];
 const GIRA_VESTE = ['saia', 'calca'];
-const GIRA_ACOES = ['defumacao', 'polvora', 'sineta', 'atabaque', 'palma', 'cantando', 'vela', 'rezando', 'girando', 'flores', 'saudando'];
+const GIRA_ACOES = ['defumacao', 'polvora', 'sineta', 'atabaque', 'palma', 'cantando', 'vela', 'rezando', 'flores', 'saudando'];
 
 function hashEstavel(s) {
   let h = 0;
@@ -31,6 +31,12 @@ function giraAvatarValido(g) {
 // pra toda perfil ativa já aparecer na roda mesmo antes de personalizar
 function giraAvatarEfetivo(p) {
   if (giraAvatarValido(p.giraAvatar)) return p.giraAvatar;
+  // migração: "girando" saiu da lista de ações (ficava estranho); quem já
+  // tinha escolhido mantém o resto do boneco, só a ação muda pra saudando
+  if (p.giraAvatar && p.giraAvatar.acao === 'girando') {
+    const corrigido = { ...p.giraAvatar, acao: 'saudando' };
+    if (giraAvatarValido(corrigido)) return corrigido;
+  }
   const h = hashEstavel(p.email || p.nome || '');
   return {
     pele: GIRA_PELE[h % GIRA_PELE.length],

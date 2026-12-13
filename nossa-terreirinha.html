@@ -134,21 +134,20 @@ const IC={
  cantando:'<path d="M10 17V6l8-2v11" stroke="#8a3fb5" stroke-width="2" fill="none"/><circle cx="8" cy="17" r="2.6" fill="#8a3fb5"/><circle cx="16" cy="15" r="2.6" fill="#8a3fb5"/>',
  vela:'<rect x="9.5" y="10" width="5" height="10" rx="1" fill="#f6f1e6" stroke="#d8cfbf"/><path d="M12 3c2 2.5 2 4.5 0 6-2-1.5-2-3.5 0-6z" fill="#f2a93b"/>',
  rezando:'<path d="M11.4 4c-1 4-3 7-3 11l3 5zM12.6 4c1 4 3 7 3 11l-3 5z" fill="#e0ac82"/>',
- girando:'<path d="M12 4a8 8 0 1 1-7.4 5" stroke="#2f6fd6" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M3 5l1.6 4.4L9 8" stroke="#2f6fd6" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
  flores:'<path d="M12 12v9" stroke="#2e9b57" stroke-width="2"/><g fill="#fff" stroke="#d8cfbf"><circle cx="12" cy="4.6" r="2.4"/><circle cx="15.4" cy="8" r="2.4"/><circle cx="12" cy="11.4" r="2.4"/><circle cx="8.6" cy="8" r="2.4"/></g><circle cx="12" cy="8" r="2" fill="#f2c230"/>',
  saudando:'<circle cx="8" cy="8" r="3" fill="#c68a5e"/><path d="M10.5 10.5c3.5.8 6.5 3 7.5 6l-2 4h-5.5z" fill="#fff" stroke="#d8cfbf"/>',
  sentado:'<rect x="5" y="16" width="2" height="5" fill="#6b4530"/><rect x="17" y="16" width="2" height="5" fill="#6b4530"/><rect x="6" y="14" width="12" height="2" rx="1" fill="#8a5a3c"/><rect x="6" y="5" width="12" height="9" rx="2" fill="#c68a5e"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]||''}</svg>`;
 // essas são só as ações que a própria pessoa escolhe (editor) — quem fica
 // na mesa (cambona) ou sentada (assistência) não escolhe, ver calcularPapel
-const ACOES=[['defumacao','Defumando'],['polvora','Preparando ponto de pólvora'],['sineta','Batendo sineta'],['atabaque','Tocando atabaque'],['palma','Batendo palma'],['cantando','Cantando'],['vela','Acendendo vela'],['rezando','Rezando'],['girando','Girando'],['flores','Levando flores'],['saudando','Saudando']];
+const ACOES=[['defumacao','Defumando'],['polvora','Preparando ponto de pólvora'],['sineta','Batendo sineta'],['atabaque','Tocando atabaque'],['palma','Batendo palma'],['cantando','Cantando'],['vela','Acendendo vela'],['rezando','Rezando'],['flores','Levando flores'],['saudando','Saudando']];
 const AN=Object.fromEntries(ACOES);
 AN.sentado='Na assistência';
 const PELE=[['#f5d5bd','Clara'],['#e0ac82','Média clara'],['#c68a5e','Média'],['#8d5a3b','Morena'],['#5a3825','Escura']];
 const ROUPA=[['#ffffff','Branco'],['#dbe9ff','Azul claro'],['#ffe3ec','Rosa claro'],['#fff1bf','Amarelo claro'],['#dff3e1','Verde claro'],['#efe3ff','Lilás']];
 const GUIA=[['#ffffff','Branca'],['#2f6fd6','Azul'],['#d9343f','Vermelha'],['#f2c230','Amarela'],['#2e9b57','Verde'],['#8a3fb5','Roxa'],['#1a1a1a','Preta'],['#c8a27a','Palha']];
 const VESTE=[['saia','Saia'],['calca','Calça']];
-const CAB=[['torco','Torço'],['coque','Coque'],['curto','Cabelo curto'],['crespo','Crespo']];
+const CAB=[['torco','Torço'],['coque','Coque'],['curto','Cabelo curto'],['crespo','Crespo'],['longo','Cabelo longo']];
 
 // ── DADOS DE VERDADE (sem localStorage, sem gente de exemplo) ──
 // "real" vem de /api/perfil?gira=1 (público: só nome + aparência do
@@ -268,6 +267,7 @@ function build(d){const root=new THREE.Group(),spin=new THREE.Group(),body=new T
  if(g.cab==='torco'){const t=mk(new THREE.SphereGeometry(.47,22,12,0,TAU,0,Math.PI*.5),g.roupa,0,2.02,-.02,body);t.rotation.x=-.25;sph(.14,g.roupa,-.1,2.47,.12,body);sph(.14,g.roupa,.1,2.47,.12,body)}
  else if(g.cab==='coque'){const t=mk(new THREE.SphereGeometry(.455,22,12,0,TAU,0,Math.PI*.48),HAIR,0,2.0,-.03,body);t.rotation.x=-.3;sph(.2,HAIR,0,2.36,-.3,body)}
  else if(g.cab==='curto'){const t=mk(new THREE.SphereGeometry(.46,22,12,0,TAU,0,Math.PI*.42),HAIR,0,2.0,-.02,body);t.rotation.x=-.2}
+ else if(g.cab==='longo'){const t=mk(new THREE.SphereGeometry(.47,22,12,0,TAU,0,Math.PI*.46),HAIR,0,2.01,-.02,body);t.rotation.x=-.25;mk(new THREE.CylinderGeometry(.34,.14,1.3,16),HAIR,0,1.55,-.22,body)}
  else{sph(.54,HAIR,0,2.18,-.24,body)}
  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.42,1.42,0);body.add(p);const a=mk(G.cyl,g.roupa,0,-.28,0,p);a.scale.set(.1,.56,.1);const h=new THREE.Group();h.position.y=-.6;p.add(h);sph(.11,g.pele,0,0,0,h);return{p,h}});
  // assistência fica sentada de verdade: encolhe um pouco e desce pra
@@ -403,7 +403,7 @@ carregarReal().then(fit);
 // poses
 const clock=new THREE.Clock(),v=new THREE.Vector3();
 function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao;
- body.rotation.set(0,0,0);aL.rotation.set(0,0,.12);aR.rotation.set(0,0,-.12);skirt.scale.set(1,1,1);mouth.scale.set(.07,.025,.04);if(a!=='girando')spin.rotation.y*=.9;
+ body.rotation.set(0,0,0);aL.rotation.set(0,0,.12);aR.rotation.set(0,0,-.12);skirt.scale.set(1,1,1);mouth.scale.set(.07,.025,.04);spin.rotation.y*=.9;
  const s=x=>Math.sin(x);
  if(a==='palma'){const c=(s(t*7)+1)/2;aL.rotation.set(-1.15,0,.5+c*.32);aR.rotation.set(-1.15,0,-.5-c*.32);body.rotation.z=s(t*1.7)*.04}
  else if(a==='atabaque'){aL.rotation.set(-.95+s(t*9)*.28,0,.28);aR.rotation.set(-.95-s(t*9)*.28,0,-.28);body.rotation.x=.08}
@@ -413,7 +413,6 @@ function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao
  else if(a==='cantando'){aL.rotation.set(-.2,0,.35);aR.rotation.set(-.2,0,-.35);body.rotation.z=s(t*1.8)*.06;mouth.scale.set(.07,.035+.05*Math.abs(s(t*5)),.04)}
  else if(a==='vela'){aR.rotation.set(-1.05,0,-.42);aL.rotation.set(-1.05,0,.42);if(b.flame)b.flame.scale.set(.045,.11+.03*s(t*13),.045)}
  else if(a==='rezando'){aL.rotation.set(-1.25,0,.62);aR.rotation.set(-1.25,0,-.62);body.rotation.x=.12+s(t*.9)*.05}
- else if(a==='girando'){spin.rotation.y+=dt*1.6;aL.rotation.set(0,0,1.1);aR.rotation.set(0,0,-1.1);skirt.scale.set(1.18,.96,1.18)}
  else if(a==='flores'){aR.rotation.set(-.95,0,-.25);aL.rotation.set(-.8,0,.3);body.rotation.z=s(t*1.2)*.04}
  else if(a==='saudando'){const k=Math.max(0,s(t*1.1));body.rotation.x=k*.55;aL.rotation.set(0,0,.3);aR.rotation.set(0,0,-.3)}
  if(b.up)b.up.rotation.x=-aR.rotation.x}
