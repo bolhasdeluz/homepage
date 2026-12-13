@@ -1,4 +1,4 @@
-import { ehAdmin } from '../_lib/admin-auth.js';
+import { ehAdmin, emailVerificado } from '../_lib/admin-auth.js';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -298,8 +298,11 @@ export async function onRequest(context) {
   }
 
   const url = new URL(request.url);
-  const adminPwd = request.headers.get('X-Admin-Password');
   const isAdmin = await ehAdmin(request, env);
+  // e-mail real de quem está chamando, verificado de verdade contra o
+  // Firebase (ID token) — nunca o header X-User-Email mandado pelo próprio
+  // navegador, que qualquer um pode forjar pra ler/editar o perfil alheio
+  const quemEstaChamando = await emailVerificado(request);
 
   // GET ?aniversarios=1 — público, só nome + mês/dia de quem tem data de
   // nascimento cadastrada (perfil ativo). Alimenta o card "Aniversariantes
@@ -342,10 +345,16 @@ export async function onRequest(context) {
     return new Response(hist || '[]', { status: 200, headers: CORS });
   }
 
-  // GET ?email=x — retorna perfil, auto-cria se não existir
+  // GET ?email=x — retorna perfil, auto-cria se não existir. Só a própria
+  // dona desse e-mail (confirmada pelo ID token) ou a admin pode ver —
+  // antes bastava mandar ?email=qualquercoisa pra ler o perfil de qualquer
+  // pessoa (história, guias, notas...), sem provar que era ela mesma
   if (request.method === 'GET') {
-    const email = (url.searchParams.get('email') || request.headers.get('X-User-Email') || '').toLowerCase();
+    const email = (url.searchParams.get('email') || '').toLowerCase();
     if (!email) return new Response(JSON.stringify({ error: 'Email obrigatório' }), { status: 400, headers: CORS });
+    if (!isAdmin && quemEstaChamando !== email) {
+      return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
+    }
 
     const key = 'perfil:' + email;
     const data = await env.MENU_DATA.get(key);
@@ -400,15 +409,17 @@ export async function onRequest(context) {
 
   // POST — salvar perfil + histórico
   if (request.method === 'POST') {
-    const userEmail = request.headers.get('X-User-Email');
-    if (!userEmail && !isAdmin) return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
+    if (!quemEstaChamando && !isAdmin) return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
 
     let body;
     try { body = await request.json(); }
     catch(e) { return new Response(JSON.stringify({ error: 'JSON inválido' }), { status: 400, headers: CORS }); }
 
-    const targetEmail = (body.email || userEmail || '').toLowerCase();
-    if (!isAdmin && userEmail && userEmail.toLowerCase() !== targetEmail) {
+    const targetEmail = (body.email || quemEstaChamando || '').toLowerCase();
+    // só a própria dona do e-mail (confirmada pelo ID token, não pelo header
+    // X-User-Email que o navegador manda e qualquer um pode forjar) pode se
+    // auto-editar; a admin continua podendo editar qualquer perfil
+    if (!isAdmin && quemEstaChamando !== targetEmail) {
       return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 403, headers: CORS });
     }
 
@@ -430,7 +441,7 @@ export async function onRequest(context) {
     const histRaw = await env.MENU_DATA.get(histKey);
     const hist = histRaw ? JSON.parse(histRaw) : [];
     hist.unshift({
-      quem: isAdmin ? 'admin' : userEmail,
+      quem: isAdmin ? 'admin' : quemEstaChamando,
       quando: Date.now(),
       solicitacao: body.solicitacao || '',
       snapshot: { historia: body.historia || {}, guias: body.guias || {}, cruzamentos: body.cruzamentos || {} }

@@ -12,12 +12,20 @@
  * Environment variables → Secret, em Production e Preview).
  */
 
+import { ehAdmin } from '../_lib/admin-auth.js';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Password',
   'Content-Type': 'application/json',
 };
+
+// só busca imagem do próprio repositório — sem isso, imagemUrl vindo do
+// corpo da requisição deixava esse endpoint buscar (server-side) qualquer
+// URL que quem chamasse quisesse, um jeito de usar o Cloudflare como proxy
+// pra sondar outros endereços
+const IMAGEM_URL_PREFIXO = 'https://raw.githubusercontent.com/bolhasdeluz/homepage/';
 
 const CATEGORIAS_VALIDAS = ['plantas', 'moveis', 'utensilios', 'armas', 'natureza', 'outros'];
 
@@ -73,11 +81,20 @@ export async function onRequestOptions() {
 export async function onRequestPost(context) {
   const { request, env } = context;
 
+  // sem isso, qualquer um podia gastar a cota da chave da Anthropic (análise
+  // de imagem com visão) batendo nesse endpoint direto, sem nem abrir o site
+  if (!(await ehAdmin(request, env))) {
+    return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
+  }
+
   try {
     const body = await request.json();
     const { imagemUrl } = body;
     if (!imagemUrl) {
       return new Response(JSON.stringify({ error: 'imagemUrl obrigatória' }), { status: 400, headers: CORS });
+    }
+    if (!String(imagemUrl).startsWith(IMAGEM_URL_PREFIXO)) {
+      return new Response(JSON.stringify({ error: 'imagemUrl inválida' }), { status: 400, headers: CORS });
     }
 
     const imgRes = await fetch(imagemUrl);

@@ -1,4 +1,4 @@
-import { ehAdmin } from '../_lib/admin-auth.js';
+import { ehAdmin, emailVerificado } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/biblioteca
 // -----------------------------------------------------------------------
 // Biblioteca Digital do Terreiro — catálogo dos livros físicos da casa:
@@ -6,14 +6,15 @@ import { ehAdmin } from '../_lib/admin-auth.js';
 // é o dono do livro, e com quem ele está agora (pra saber quando um livro
 // emprestado precisa voltar). GET é público.
 //
-// Quem está logada (manda X-User-Email, mesmo padrão de perfil.js) pode,
-// sozinha, sem precisar da senha de admin: cadastrar um livro novo (o dono
-// já sai sendo ela mesma, puxado do perfil — nunca aceita um "dono" digitado
-// por fora, pra não dar pra fingir ser outra pessoa), pegar emprestado um
-// livro disponível (comQuemEsta vira o nome dela) e devolver um livro que
-// esteja com ela. Editar os dados do livro (título, autor etc.) ou apagar
-// só quem é dona do livro ou a admin pode. X-Admin-Password sempre passa
-// por cima de tudo isso, pra admin poder corrigir qualquer coisa.
+// Quem está logada (e-mail real verificado pelo ID token do Firebase, ver
+// functions/_lib/admin-auth.js) pode, sozinha, sem precisar da senha de
+// admin: cadastrar um livro novo (o dono já sai sendo ela mesma, puxado do
+// perfil — nunca aceita um "dono" digitado por fora, pra não dar pra fingir
+// ser outra pessoa), pegar emprestado um livro disponível (comQuemEsta vira
+// o nome dela) e devolver um livro que esteja com ela. Editar os dados do
+// livro (título, autor etc.) ou apagar só quem é dona do livro ou a admin
+// pode. A senha/credencial de admin sempre passa por cima de tudo isso,
+// pra admin poder corrigir qualquer coisa.
 //
 // Guardado como uma lista única em MENU_DATA (chave "biblioteca:lista") —
 // volume esperado é baixo (dezenas/poucas centenas de livros).
@@ -60,7 +61,9 @@ export async function onRequest(context) {
   if (!KV) return json({ error: 'KV não configurado.' }, 500);
 
   const isAdmin = await ehAdmin(request, env);
-  const userEmail = (request.headers.get('X-User-Email') || '').toLowerCase() || null;
+  // e-mail real (ID token verificado) — nunca o header X-User-Email mandado
+  // pelo navegador, que antes dava pra forjar e editar/apagar livro alheio
+  const userEmail = await emailVerificado(request);
   const method = request.method;
 
   try {
