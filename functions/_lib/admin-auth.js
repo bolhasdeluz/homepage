@@ -32,14 +32,24 @@ async function emailDoIdToken(idToken) {
   }
 }
 
+// Verifica de verdade quem está chamando, pelo ID token do Firebase (header
+// Authorization: Bearer <token>) — devolve o e-mail real da conta logada, ou
+// null se não tiver token ou ele não for válido. Usado nos endpoints onde
+// importa saber QUEM é a pessoa (não só se é admin), tipo "essa reserva de
+// rifa é mesmo sua?" — antes esses lugares confiavam direto num header
+// X-User-Email mandado pelo próprio navegador, fácil de forjar com curl.
+export async function emailVerificado(request) {
+  const auth = request.headers.get('Authorization') || '';
+  const idToken = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!idToken) return null;
+  const email = await emailDoIdToken(idToken);
+  return email ? email.toLowerCase() : null;
+}
+
 export async function ehAdmin(request, env) {
   const senha = request.headers.get('X-Admin-Password');
   if (senha && env.ADMIN_PASSWORD && senha === env.ADMIN_PASSWORD) return true;
 
-  const auth = request.headers.get('Authorization') || '';
-  const idToken = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-  if (!idToken) return false;
-
-  const email = await emailDoIdToken(idToken);
-  return !!email && ADMIN_EMAILS.includes(email.toLowerCase());
+  const email = await emailVerificado(request);
+  return !!email && ADMIN_EMAILS.includes(email);
 }

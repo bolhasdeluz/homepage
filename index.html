@@ -6084,6 +6084,12 @@ function cabecalhosAdmin(extra) {
   return h;
 }
 window.cabecalhosAdmin = cabecalhosAdmin;
+// mesma função, com outro nome, pra usar nos lugares onde o que importa não
+// é privilégio de admin, e sim provar quem a pessoa é (editar o próprio
+// perfil, reservar/cancelar número de rifa, mandar cartinha...) — antes
+// esses lugares mandavam um header X-User-Email com o e-mail em texto puro,
+// fácil de forjar; agora mandam o mesmo ID token real, verificado no backend
+window.cabecalhosUsuario = cabecalhosAdmin;
 // alguns lugares do site guardam um objeto de headers fixo (ex: RIFA_ADMIN_HEADERS)
 // reaproveitado em muitas chamadas — em vez de editar cada chamada uma por
 // uma, registra o objeto aqui e ele é mantido sincronizado com a credencial
@@ -10024,7 +10030,7 @@ async function rifaReservar(numero) {
   try {
     const res = await fetch(RIFA_API, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-User-Email': usuario.email },
+      headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ acao: 'reservar', numero, nome: usuario.nome }),
     });
     const data = await res.json();
@@ -10043,7 +10049,7 @@ async function rifaCancelar(numero) {
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (admin) Object.assign(headers, RIFA_ADMIN_HEADERS);
-    else if (usuario) headers['X-User-Email'] = usuario.email;
+    else if (usuario) Object.assign(headers, cabecalhosUsuario());
     const res = await fetch(RIFA_API, { method: 'PUT', headers, body: JSON.stringify({ acao: 'cancelar', numero }) });
     const data = await res.json();
     if (!res.ok) { alert(data.error || 'Não consegui liberar esse número.'); return; }
@@ -15421,7 +15427,7 @@ window.guiasSalvar = async function() {
   try {
     const res = await fetch('/api/perfil', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-User-Email': email },
+      headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -17143,7 +17149,7 @@ async function tvEnviarCartinha() {
   if (user && user.email) {
     fetch('/api/cartinha-email', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-User-Email': user.email },
+      headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ paraUid: tvVisitandoUid, deNome: tvNomeProprio || 'Alguém da casa', mensagem: texto })
     }).catch(e => console.warn('aviso de cartinha por e-mail:', e));
   }
@@ -25311,7 +25317,7 @@ window.dasaTogglePresenca = async function(sessaoId) {
   const payload = { ...perfilData, presencas, solicitacao: 'Marcou presença numa sessão' };
   await fetch('/api/perfil', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-User-Email': currentUser.email },
+    headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload)
   });
   perfilData = payload;
@@ -25382,7 +25388,7 @@ window.dasaSalvarNota = async function() {
   const payload = { ...perfilData, diario, solicitacao: 'Adicionou nota na agendinha pessoal' };
   await fetch('/api/perfil', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-User-Email': currentUser.email },
+    headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload)
   });
   perfilData = payload;
@@ -25396,7 +25402,7 @@ window.dasaExcluirNota = async function(idx) {
   const payload = { ...perfilData, diario, solicitacao: 'Removeu nota da agendinha pessoal' };
   await fetch('/api/perfil', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-User-Email': currentUser.email },
+    headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload)
   });
   perfilData = payload;
@@ -25482,11 +25488,7 @@ window.toggleTimelineItem = async function(key) {
   const payload = { ...perfilBase, email: emailAlvo, timelineOcultos: ocultos, solicitacao:'' };
   await fetch('/api/perfil', {
     method:'POST',
-    headers:{
-      'Content-Type':'application/json',
-      'X-User-Email':emailAlvo,
-      ...(emSimulacao ? cabecalhosAdmin() : {})
-    },
+    headers: emSimulacao ? cabecalhosAdmin({ 'Content-Type':'application/json' }) : cabecalhosUsuario({ 'Content-Type':'application/json' }),
     body:JSON.stringify(payload)
   });
   if (emSimulacao) { window._simUsuario._perfil = payload; } else { perfilData = payload; }
@@ -25498,7 +25500,10 @@ window.toggleTimelineItem = async function(key) {
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   window.currentUser = user; // acessível pro script da notificação push, que roda fora do module
-  window._atualizarAdminIdToken?.();
+  // esperado antes de seguir — carregarPerfil (logo abaixo) já manda esse
+  // token junto, e sem esperar ele podia ainda estar vazio (corrida: login
+  // acabou de acontecer, token ainda não voltou do Firebase)
+  await window._atualizarAdminIdToken?.();
 
   // identifica no contador de acessos diários quem está logada — além do
   // ping anônimo que já roda ao carregar a página (soma no total e no IP),
@@ -25795,11 +25800,7 @@ window.salvarSuaHistoria = async function() {
   try {
     const res = await fetch('/api/perfil', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-User-Email': emailAlvo,
-        ...(emSimulacao ? cabecalhosAdmin() : {})
-      },
+      headers: emSimulacao ? cabecalhosAdmin({ 'Content-Type': 'application/json' }) : cabecalhosUsuario({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -25881,7 +25882,7 @@ async function carregarPerfil(email, opts) {
     if (currentUser?.photoURL) params.set('foto', currentUser.photoURL);
     const controller = new AbortController();
     timeoutId = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(`/api/perfil?${params}`, { signal: controller.signal });
+    const res = await fetch(`/api/perfil?${params}`, { signal: controller.signal, headers: cabecalhosUsuario() });
     perfilData = await res.json();
     // primeiro login — mostrar modal de boas-vindas (a não ser que quem
     // chamou tenha pedido pra segurar, ex: ela entrou direto pra comprar a
@@ -25900,7 +25901,7 @@ async function carregarPerfil(email, opts) {
       perfilData.uid = currentUser.uid;
       fetch('/api/perfil', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-User-Email': currentUser.email },
+        headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ ...perfilData, solicitacao: 'Vínculo automático de uid' })
       }).catch(() => {});
     }
@@ -25925,7 +25926,7 @@ window.salvarBoasVindas = async function() {
   };
   await fetch('/api/perfil', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-User-Email': currentUser.email },
+    headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload)
   });
   perfilData = payload;

@@ -1,4 +1,4 @@
-import { ehAdmin } from '../_lib/admin-auth.js';
+import { ehAdmin, emailVerificado } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/camiseta
 // Venda de camisetas do terreiro — mesmo molde da rifa (KV MENU_DATA, só um
 // produto "ativo" por vez, pagamento automático via InfinitePay com fallback
@@ -337,10 +337,12 @@ export async function onRequest(context) {
       const ativa = await buscarAtiva(KV);
       if (!ativa) return json(isAdmin ? ativa : paraPublico(ativa));
       if (isAdmin) return json(ativa);
-      // pública, mas se vier ?meuEmail=, inclui só os pedidos daquele e-mail
-      // (meusPedidos) — assim a pessoa logada vê o próprio pedido (quantos,
-      // quais itens, status do pagamento) sem expor pedido de mais ninguém
-      const meuEmail = (url.searchParams.get('meuEmail') || '').trim().toLowerCase();
+      // pública, mas pra quem está logada (ID token verificado), inclui só
+      // os pedidos do e-mail real dela (meusPedidos) — assim ela vê o
+      // próprio pedido (quantos, quais itens, status do pagamento) sem
+      // expor pedido de mais ninguém. Antes confiava direto num ?meuEmail=
+      // digitado na URL, que dava pra trocar por qualquer e-mail alheio
+      const meuEmail = await emailVerificado(request);
       const meusPedidos = meuEmail ? (ativa.pedidos || []).filter(p => (p.email || '').toLowerCase() === meuEmail) : [];
       return json({ ...paraPublico(ativa), porCor: calcularPorCor(ativa.pedidos || [], ativa.cores || []), metaPorCor: CT_META_MINIMA_POR_COR, meusPedidos });
     }
