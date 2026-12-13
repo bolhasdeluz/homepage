@@ -52,12 +52,13 @@ function grupoEfetivoDoPerfil(p) {
 }
 
 // onde cada boneco fica na roda da Nossa Terreirinha: quem tem o cargo de
-// Cambona fica na mesa de apoio (bebidas e velas), quem é da assistência
-// fica sentada, todo o resto fica na roda dançando/tocando
+// Cambona fica na mesa de apoio (bebidas e velas); só quem é "filhas da
+// casa" de verdade dança na roda — visitante, assistência e qualquer
+// outro grupo ficam sentados, já que não são corrente confirmada
 function papelNaGira(p) {
   if ((p.cargo || '').trim().toLowerCase() === 'cambona') return 'cambona';
-  if (grupoEfetivoDoPerfil(p) === 'assistencia') return 'assistencia';
-  return 'corrente';
+  if (grupoEfetivoDoPerfil(p) === 'filhas') return 'corrente';
+  return 'assistencia';
 }
 
 // --- Índice de e-mails, pra não depender de list() a cada carregamento --
