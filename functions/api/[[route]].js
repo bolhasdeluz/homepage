@@ -1,20 +1,15 @@
 // ════════════════════════════════════════
 // API do Guia de Lojas — Cloudflare Pages Functions
 // KV binding: LOJAS_KV
-// Env var:    ADMIN_PASS
 // ════════════════════════════════════════
+
+import { ehAdmin } from '../_lib/admin-auth.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-User-Email',
+  'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Admin-Password,X-User-Email',
 };
-
-// mesma lista de e-mails com acesso admin do site principal (ver
-// ADMIN_EMAILS em index.html) — login de verdade substitui a senha
-// antiga: quem está logada com um desses e-mails já é admin aqui, sem
-// precisar digitar nada à parte
-const ADMIN_EMAILS = ['bolhasdeluz@gmail.com', 'annagomes.bdl@gmail.com'];
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -23,11 +18,13 @@ function json(data, status = 200) {
   });
 }
 
-function isAdmin(request, env) {
-  const auth = request.headers.get('Authorization') || '';
-  if (auth === `Bearer ${env.ADMIN_PASS}`) return true;
-  const email = (request.headers.get('X-User-Email') || '').toLowerCase();
-  return !!email && ADMIN_EMAILS.includes(email);
+// antes confiava direto no header X-User-Email (qualquer um podia mandar
+// X-User-Email: bolhasdeluz@gmail.com e virar admin) ou numa senha separada
+// (ADMIN_PASS) que nem o resto do site usa — agora usa o mesmo helper real
+// dos outros endpoints administrativos: senha de verdade ou ID token do
+// Firebase verificado contra um e-mail de admin
+async function isAdmin(request, env) {
+  return ehAdmin(request, env);
 }
 
 async function getLojas(env) {
@@ -63,7 +60,7 @@ export async function onRequest({ request, env, params }) {
   // ── GET /api/lojas ──────────────────────
   if (path === '/lojas' && request.method === 'GET') {
     const lojas = await getLojas(env);
-    if (!isAdmin(request, env)) {
+    if (!(await isAdmin(request, env))) {
       try {
         const cats = await getCats(env);
         const privateCats = new Set(cats.filter(c => c.private).map(c => c.name));
@@ -102,7 +99,7 @@ export async function onRequest({ request, env, params }) {
 
   // ── PUT /api/loja/:id (admin) ──────────
   if (path.startsWith('/loja/') && request.method === 'PUT') {
-    if (!isAdmin(request, env)) return json({ error: 'Não autorizado' }, 401);
+    if (!(await isAdmin(request, env))) return json({ error: 'Não autorizado' }, 401);
     const id = parseInt(path.split('/')[2]);
     const body = await request.json();
     const lojas = await getLojas(env);
@@ -115,7 +112,7 @@ export async function onRequest({ request, env, params }) {
 
   // ── DELETE /api/loja/:id (admin) ───────
   if (path.startsWith('/loja/') && request.method === 'DELETE') {
-    if (!isAdmin(request, env)) return json({ error: 'Não autorizado' }, 401);
+    if (!(await isAdmin(request, env))) return json({ error: 'Não autorizado' }, 401);
     const id = parseInt(path.split('/')[2]);
     let lojas = await getLojas(env);
     lojas = lojas.filter(l => l.id !== id);
@@ -125,7 +122,7 @@ export async function onRequest({ request, env, params }) {
 
   // ── POST /api/reset-cats (admin) — recupera categorias corrompidas ──
   if (path === '/reset-cats' && request.method === 'POST') {
-    if (!isAdmin(request, env)) return json({ error: 'Não autorizado' }, 401);
+    if (!(await isAdmin(request, env))) return json({ error: 'Não autorizado' }, 401);
     const defaults = [
       {name:'Alimentos',       emoji:'🥬', private:false},
       {name:'Artesanato',      emoji:'🏺', private:false},
@@ -284,7 +281,7 @@ export async function onRequest({ request, env, params }) {
 
   // ── PUT /api/qualidades (admin) ────────
   if (path === '/qualidades' && request.method === 'PUT') {
-    if (!isAdmin(request, env)) return json({ error: 'Não autorizado' }, 401);
+    if (!(await isAdmin(request, env))) return json({ error: 'Não autorizado' }, 401);
     const body = await request.json();
     if (!Array.isArray(body)) return json({ error: 'Array esperado' }, 400);
     const quals = body.map(c => String(c).slice(0, 80)).filter(Boolean);
@@ -299,7 +296,7 @@ export async function onRequest({ request, env, params }) {
 
   // ── PUT /api/categorias (admin) ────────
   if (path === '/categorias' && request.method === 'PUT') {
-    if (!isAdmin(request, env)) return json({ error: 'Não autorizado' }, 401);
+    if (!(await isAdmin(request, env))) return json({ error: 'Não autorizado' }, 401);
     const body = await request.json();
     if (!Array.isArray(body)) return json({ error: 'Array esperado' }, 400);
     const cats = body.map(c => ({

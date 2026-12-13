@@ -1,7 +1,9 @@
+import { emailVerificado } from '../_lib/admin-auth.js';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-User-Email',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-User-Email',
   'Content-Type': 'application/json',
 };
 
@@ -80,10 +82,10 @@ export async function onRequest(context) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: CORS });
 
-  // exige um e-mail de quem está logada mandando — mesma régua de confiança
-  // já usada no /api/perfil (não é uma verificação criptográfica, mas barra
-  // que a rota seja usada totalmente anônima/aberta)
-  const deEmail = request.headers.get('X-User-Email');
+  // exige login de verdade (ID token do Firebase verificado) — antes bastava
+  // mandar qualquer coisa no header X-User-Email pra mandar cartinha anônima
+  // fingindo estar logada, abrindo brecha pra spam/assédio
+  const deEmail = await emailVerificado(request);
   if (!deEmail) return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401, headers: CORS });
 
   let body;

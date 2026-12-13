@@ -1,4 +1,4 @@
-import { ehAdmin } from '../_lib/admin-auth.js';
+import { ehAdmin, emailVerificado } from '../_lib/admin-auth.js';
 // Cloudflare Pages Function: /api/rifa
 // Gerenciamento de rifas — reaproveita o KV MENU_DATA (já usado por perfil.js
 // e menu.js) em vez de pedir uma binding nova, guardando cada rifa em
@@ -7,10 +7,11 @@ import { ehAdmin } from '../_lib/admin-auth.js';
 // histórico.
 //
 // Ações administrativas (criar rifa, confirmar pagamento, sortear) exigem
-// o mesmo cabeçalho X-Admin-Password usado nos outros endpoints admin do
-// site. Reservar/cancelar um número é a única ação que uma pessoa comum
-// logada pode fazer — identificada pelo cabeçalho X-User-Email, no mesmo
-// molde do /api/perfil. "comprar-digital-lote" é pública também (vem do
+// a mesma credencial real dos outros endpoints admin do site (ver
+// functions/_lib/admin-auth.js). Reservar/cancelar um número é a única ação
+// que uma pessoa comum logada pode fazer — identificada pelo e-mail real do
+// ID token do Firebase (emailVerificado), nunca por um header mandado pelo
+// próprio navegador. "comprar-digital-lote" é pública também (vem do
 // link paralelo rifa-digital.html, sem login nenhum), assim como
 // "registrar-venda-atribuido" (vem do link individual rifa-vendedor.html,
 // autenticado só pelo token da vendedora — ver "vendedores" abaixo).
@@ -399,6 +400,10 @@ export async function onRequest(context) {
   const method = request.method;
   const url = new URL(request.url);
   const isAdmin = await ehAdmin(request, env);
+  // e-mail real de quem está chamando (ID token verificado), pra reservar/
+  // cancelar número em nome da própria pessoa — nunca o header X-User-Email
+  // mandado pelo navegador, que antes dava pra forjar e cancelar reserva alheia
+  const quemEstaChamando = await emailVerificado(request);
 
   try {
     // GET — pública: rifa ativa. Com ?historico=1 (só admin): todas as rifas.
@@ -481,7 +486,6 @@ export async function onRequest(context) {
     if (method === 'PUT') {
       const body = await request.json();
       const acao = body.acao;
-      const userEmail = (request.headers.get('X-User-Email') || '').toLowerCase();
 
       // VERIFICAR PAGAMENTO (InfinitePay) — pública, chamada pelo
       // rifa-digital.html quando a pessoa volta do checkout hospedado do
@@ -558,7 +562,7 @@ export async function onRequest(context) {
       if (!rifa) return json({ error: 'Não há rifa ativa no momento.' }, 404);
 
       if (acao === 'reservar') {
-        if (!userEmail && !isAdmin) return json({ error: 'Não autorizado' }, 401);
+        if (!quemEstaChamando && !isAdmin) return json({ error: 'Não autorizado' }, 401);
         const numero = String(body.numero || '');
         const alvo = rifa.numeros[numero];
         if (!alvo) return json({ error: 'Número inválido.' }, 400);
@@ -566,7 +570,10 @@ export async function onRequest(context) {
         rifa.numeros[numero] = {
           status: 'reservado',
           nome: (body.nome || '').trim(),
-          email: userEmail || (body.email || '').toLowerCase(),
+          // a própria pessoa reserva sempre no e-mail verificado dela; só a
+          // admin pode reservar em nome de um e-mail digitado manualmente
+          // (reserva feita por telefone, por exemplo)
+          email: quemEstaChamando || (isAdmin ? (body.email || '').toLowerCase() : ''),
           reservadoEm: Date.now(),
         };
         await KV.put(rifa.id, JSON.stringify(rifa));
@@ -579,7 +586,10 @@ export async function onRequest(context) {
         if (!alvo) return json({ error: 'Número inválido.' }, 400);
         if (alvo.status === 'livre') return json(rifa);
         if (!isAdmin) {
-          if (!userEmail || alvo.email !== userEmail) return json({ error: 'Não autorizado' }, 403);
+          // e-mail real (ID token), não o header X-User-Email — antes dava
+          // pra cancelar a reserva de qualquer pessoa só mandando o e-mail
+          // dela nesse header, sem precisar estar logada como ela de verdade
+          if (!quemEstaChamando || alvo.email !== quemEstaChamando) return json({ error: 'Não autorizado' }, 403);
           if (alvo.status === 'pago') return json({ error: 'Esse número já foi pago — fale com a admin.' }, 403);
         }
         rifa.numeros[numero] = { status: 'livre' };

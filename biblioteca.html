@@ -267,10 +267,6 @@ window.lvPerfilAtual = null;
 function lvEsc(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function lvAuthHeaders() {
-  return window.lvUsuarioLogado ? { 'X-User-Email': window.lvUsuarioLogado.email } : {};
-}
-
 async function lvCarregar() {
   document.getElementById('lv-carregando').style.display = '';
   document.getElementById('lv-vazio').style.display = 'none';
@@ -716,8 +712,23 @@ window.loginBiblioteca = async () => {
 };
 window.logoutBiblioteca = async () => { await signOut(auth); };
 
-onAuthStateChanged(auth, (user) => {
+// ID token do Firebase em cache, pra provar de verdade quem está logada nas
+// chamadas de API — antes mandava X-User-Email direto (qualquer um podia
+// forjar e fingir ser dona/quem-está-com de qualquer livro)
+let _lvIdTokenCache = '';
+async function _lvAtualizarIdToken(user) {
+  try { _lvIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : ''; }
+  catch (e) { _lvIdTokenCache = ''; }
+}
+window.lvAuthHeaders = function(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_lvIdTokenCache) h['Authorization'] = 'Bearer ' + _lvIdTokenCache;
+  return h;
+};
+
+onAuthStateChanged(auth, async (user) => {
   window.lvUsuarioLogado = user;
+  await _lvAtualizarIdToken(user);
   window.atualizarBoasVindasBiblioteca && window.atualizarBoasVindasBiblioteca();
 });
 </script>

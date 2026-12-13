@@ -716,8 +716,10 @@ function toast(msg, dur=3000) {
 
 // ══ API ══
 async function apiFetch(path, opts={}) {
-  const user = window._usuarioLogado;
-  const headers = { 'Content-Type': 'application/json', ...(user ? { 'X-User-Email': user.email } : {}) };
+  // antes mandava X-User-Email direto (qualquer um podia forjar e virar
+  // admin) — agora manda o ID token de verdade, verificado no backend
+  const token = window._getFreshIdToken ? await window._getFreshIdToken() : null;
+  const headers = { 'Content-Type': 'application/json', ...(token ? { 'Authorization': 'Bearer ' + token } : {}) };
   const res = await fetch(API + path, { ...opts, headers: { ...headers, ...opts.headers } });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
