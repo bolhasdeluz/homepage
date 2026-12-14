@@ -67,6 +67,11 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
 .acts button{display:flex;align-items:center;gap:8px;text-align:left;min-height:52px;padding:6px 10px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);font:700 14px/1.2 Nunito,system-ui,sans-serif;cursor:pointer}
 .acts svg{width:28px;height:28px;flex:none}
 .acts button[aria-pressed=true]{border:2px solid var(--acc);background:#fff4ef}
+.acts button .cadeado{display:none;margin-left:auto;font-size:13px;flex:none}
+.acts button.trancado{opacity:.62}
+.acts button.trancado .cadeado{display:inline}
+#saldoCristais{display:none;align-items:center;gap:4px;font-weight:800}
+#saldoCristais svg{width:16px;height:16px;flex:none}
 .row{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--soft);margin:10px 0 0}
 #info{position:fixed;left:50%;top:calc(var(--topH) + 24px);transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:999px;max-width:calc(100% - 28px)}
@@ -102,6 +107,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
    <button class="b pri" id="btnEntrarTop" type="button" style="min-height:40px;font-size:13px;padding:0 16px">Entrar</button>
    <div id="logadoTop" style="display:none;align-items:center;gap:8px">
      <span id="logadoNomeTop" style="font-weight:800"></span>
+     <span id="saldoCristais" title="Seus cristais — 1 a cada 100 pontos nos jogos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 9 12 22 4 9z" fill="#eaf6ff" stroke="#4a90b8" stroke-width="1.6"/></svg><b>0</b></span>
      <button class="b" id="btnSairTop" type="button" style="min-height:36px;font-size:12px;padding:0 12px">Sair</button>
    </div>
  </div>
@@ -116,7 +122,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
  <div id="edNome"></div>
  <div id="secaoAcao">
    <h3>O que ele está fazendo</h3>
+   <p class="note">Gestos novos custam cristais pra desbloquear — você ganha 1 cristal a cada 100 pontos somados nos jogos. O gesto que seu boneco já tem continua liberado de graça.</p>
    <div class="acts" id="fAcao"></div>
+   <div class="pn" id="compraGesto" style="display:none;margin-top:10px;padding:12px 14px"></div>
  </div>
  <p class="note" id="notaPapel" style="display:none"></p>
  <h3>Tom de pele</h3><div class="sw" id="fPele"></div>
@@ -474,13 +482,58 @@ $('#fCab').innerHTML=CAB.map(([k,l])=>`<button type="button" data-v="${k}">${l}<
 $('#fVeste').innerHTML=VESTE.map(([k,l])=>`<button type="button" data-v="${k}">${l}</button>`).join('');
 $('#fVeste').onclick=e=>{const t=e.target.closest('[data-v]');if(t&&editing){editing.giraAvatar.veste=t.dataset.v;changed()}};
 $('#fCab').onclick=e=>{const t=e.target.closest('[data-v]');if(t&&editing){editing.giraAvatar.cab=t.dataset.v;changed()}};
-$('#fAcao').innerHTML=ACOES.map(([k,l])=>`<button type="button" data-v="${k}">${svg(k)}<span>${l}</span></button>`).join('');
-$('#fAcao').onclick=e=>{const t=e.target.closest('[data-v]');if(t&&editing){editing.giraAvatar.acao=t.dataset.v;changed()}};
-function marks(){const d=editing;if(!d)return;const g=d.giraAvatar;for(const[id,f]of[['fPele','pele'],['fRoupa','roupa'],['fGuia','guia'],['fCab','cab'],['fCabelo','cabelo'],['fVeste','veste'],['fAcao','acao']])document.querySelectorAll('#'+id+' [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===g[f]))}
+$('#fAcao').innerHTML=ACOES.map(([k,l])=>`<button type="button" data-v="${k}">${svg(k)}<span>${l}</span><i class="cadeado" aria-hidden="true">🔒</i></button>`).join('');
+// moeda de cristais: 1 a cada 100 pontos somados nos jogos (Palavra do Dia +
+// Verdadeiro ou Falso + Complete o Ponto + De Quem é Esse Ponto), menos o
+// que já foi gasto comprando gestos — ver window._giraDefinirMeusPontos
+// (módulo do Firebase) e window._giraComprarGesto
+let meusPontosTotais=0;
+function gestosComprados(){return(window.meuPerfilCompleto&&window.meuPerfilCompleto.gestosGiraComprados)||[]}
+// o gesto que o boneco já tem (antes de abrir o editor) continua liberado de
+// graça, mesmo sem estar na lista de comprados — ninguém perde o que já tinha
+function gestoDesbloqueado(v){return gestosComprados().includes(v)||(backupAntesEditar&&backupAntesEditar.acao===v)}
+function saldoCristaisAtual(){return Math.floor(meusPontosTotais/100)-gestosComprados().length}
+function atualizarSaldoUI(){
+ const el=$('#saldoCristais');if(!el)return;
+ if(!window.meuEmail){el.style.display='none';return}
+ el.style.display='flex';el.querySelector('b').textContent=saldoCristaisAtual();
+}
+window._giraAtualizarSaldoUI=atualizarSaldoUI;
+window._giraDefinirMeusPontos=function(n){meusPontosTotais=n||0;atualizarSaldoUI()};
+let previewCompra=null; // {acao,antes} — gesto trancado sendo previsto, ainda não comprado
+function fecharPainelCompra(){previewCompra=null;$('#compraGesto').style.display='none'}
+function cancelarCompra(){if(previewCompra&&editing){editing.giraAvatar.acao=previewCompra.antes;sync()}fecharPainelCompra();marks()}
+function renderPainelCompra(){
+ const v=previewCompra.acao,saldo=saldoCristaisAtual(),painel=$('#compraGesto');
+ painel.style.display='block';
+ painel.innerHTML=`<p style="margin:0 0 8px;font:700 14px Nunito,system-ui,sans-serif">${svg(v)} Prévia: ${AN[v]}</p>`+
+  (saldo>=1
+   ?`<p class="note" style="margin:0 0 10px">Desbloquear custa <b>💎 1 cristal</b>. Seu saldo: <b>${saldo}</b>.</p><div class="row" style="margin-top:0"><button class="b pri" type="button" id="btnComprarGesto">Comprar</button><button class="b" type="button" id="btnCancelarCompra">Cancelar</button></div>`
+   :`<p class="note" style="margin:0 0 10px">Saldo insuficiente (você tem ${saldo<0?0:saldo} 💎) — junte mais pontos jogando.</p><div class="row" style="margin-top:0"><button class="b" type="button" id="btnCancelarCompra">Fechar</button></div>`);
+ $('#btnCancelarCompra').onclick=cancelarCompra;
+ if(saldo>=1)$('#btnComprarGesto').onclick=confirmarCompra;
+}
+function iniciarPreviewCompra(v){
+ if(!previewCompra)previewCompra={antes:editing.giraAvatar.acao};
+ previewCompra.acao=v;editing.giraAvatar.acao=v;changed();renderPainelCompra();
+}
+async function confirmarCompra(){
+ const v=previewCompra.acao,btn=$('#btnComprarGesto');btn.disabled=true;btn.textContent='Comprando…';
+ const ok=await window._giraComprarGesto?.(v);
+ if(ok){fecharPainelCompra();marks();atualizarSaldoUI()}
+ else{btn.disabled=false;btn.textContent='Comprar';alert('Não consegui comprar agora — tenta de novo.')}
+}
+$('#fAcao').onclick=e=>{const t=e.target.closest('[data-v]');if(!t||!editing)return;const v=t.dataset.v;
+ if(gestoDesbloqueado(v)){if(previewCompra)fecharPainelCompra();editing.giraAvatar.acao=v;changed()}
+ else iniciarPreviewCompra(v);
+};
+function marks(){const d=editing;if(!d)return;const g=d.giraAvatar;for(const[id,f]of[['fPele','pele'],['fRoupa','roupa'],['fGuia','guia'],['fCab','cab'],['fCabelo','cabelo'],['fVeste','veste'],['fAcao','acao']])document.querySelectorAll('#'+id+' [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===g[f]));
+ document.querySelectorAll('#fAcao [data-v]').forEach(b=>b.classList.toggle('trancado',!gestoDesbloqueado(b.dataset.v)))}
 function changed(){sync();marks()}
 window._giraAbrirEditor=function(entrada){
   editing=entrada;
   backupAntesEditar=JSON.parse(JSON.stringify(entrada.giraAvatar));
+  fecharPainelCompra();
   $('#edNome').textContent=primeiroNome(entrada.nome);
   // cambona e assistência não escolhem o que o boneco faz — a posição (mesa
   // ou cadeira) já vem do cargo/grupo de verdade do perfil
@@ -495,6 +548,7 @@ window._giraAbrirEditor=function(entrada){
 };
 function fecharSemSalvar(){
   if(editing&&backupAntesEditar){editing.giraAvatar=backupAntesEditar;sync()}
+  fecharPainelCompra();
   $('#ed').classList.remove('on');editing=null;backupAntesEditar=null;
 }
 $('#edX').onclick=fecharSemSalvar;
@@ -537,6 +591,10 @@ $('#quizX').onclick=fecharQuiz;
 $('#quizOverlay').addEventListener('click',e=>{if(e.target.id==='quizOverlay')fecharQuiz()});
 $('#edOk').onclick=async function(){
   if(!editing)return;
+  // nunca salva um gesto trancado ainda não comprado — se tiver uma prévia
+  // pendente (painel de compra aberto, sem confirmar nem cancelar), desfaz
+  // a prévia antes de salvar
+  if(previewCompra){editing.giraAvatar.acao=previewCompra.antes;fecharPainelCompra()}
   const btn=$('#edOk'),status=$('#edStatus');
   btn.disabled=true;status.textContent='Salvando…';
   const ok=await window._giraSalvar?.(editing.giraAvatar);
@@ -770,13 +828,33 @@ async function girapontosDe(colecao) {
     return porNome;
   } catch (e) { console.warn('gira ranking,', colecao, e); return new Map(); }
 }
+// mapas de pontos por nome (coleção -> Map<nomeCompleto,pontos>), guardados
+// pra poder recalcular os PONTOS TOTAIS da pessoa logada (moeda dos
+// cristais) de novo depois que o login/perfil terminar de carregar, já que
+// esse fetch roda antes de saber se tem alguém logada ainda
+let _giraMapasPontos = null;
+function _giraRecalcularMeusPontos() {
+  if (!_giraMapasPontos || !window.meuPerfilCompleto || !window.meuPerfilCompleto.nome) return;
+  const meuPrimeiro = window.meuPerfilCompleto.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().split(/\s+/)[0] || '';
+  if (!meuPrimeiro) return;
+  // soma todas as entradas cujo PRIMEIRO nome bate com o meu — mesmo critério
+  // (e mesmo risco aceito de homônimos) usado pra ligar ranking a boneco
+  const somaPrimeiroNome = mapa => {
+    let total = 0;
+    for (const [nome, pontos] of mapa) if ((nome.split(/\s+/)[0] || '') === meuPrimeiro) total += pontos;
+    return total;
+  };
+  const total = ['palavra', 'quiz', 'complete', 'quem'].reduce((soma, k) => soma + somaPrimeiroNome(_giraMapasPontos[k]), 0);
+  if (window._giraDefinirMeusPontos) window._giraDefinirMeusPontos(total);
+}
 (async function giraCarregarTopPorJogo() {
   try {
-    const [ocultosSnap, mapaPalavra, mapaQuiz, mapaComplete] = await Promise.all([
+    const [ocultosSnap, mapaPalavra, mapaQuiz, mapaComplete, mapaQuem] = await Promise.all([
       getDocs(collection(db, 'jogos_visibilidade_ranking')).catch(() => null),
       girapontosDe('palavra_dia_resultados'),
       girapontosDe('quiz_fundamentos_resultados'),
       girapontosDe('completa_ponto_resultados'),
+      girapontosDe('dequem_resultados'),
     ]);
     // { [campo]: Set(chave) } — mesmos campos que o admin usa em index.html
     // pra ocultar alguém de um ranking específico (não é o campo "geral")
@@ -795,6 +873,11 @@ async function girapontosDe(colecao) {
       quiz: top3(mapaQuiz, 'verdadeiro'),
       complete: top3(mapaComplete, 'complete'),
     });
+    // pontos totais (moeda dos cristais) somam os 4 jogos — igual ao
+    // ranking geral/Quadro de Medalhas do index.html, mesmo que só 3 deles
+    // tenham cristal próprio na borda do terreiro
+    _giraMapasPontos = { palavra: mapaPalavra, quiz: mapaQuiz, complete: mapaComplete, quem: mapaQuem };
+    _giraRecalcularMeusPontos();
   } catch (e) { console.warn('gira top por jogo:', e); }
 })();
 
@@ -850,6 +933,27 @@ window._giraSalvar = async function (giraAvatar) {
     return true;
   } catch (e) { return false; }
 };
+// compra um gesto com os cristais da pessoa (1 a cada 100 pontos somados nos
+// jogos) — grava só a lista de gestos comprados, sem mexer no giraAvatar (o
+// gesto escolhido/equipado continua exigindo o "Pronto" normal do editor).
+// A conferência de saldo já foi feita no cliente antes de chamar isso; aqui
+// só persiste a compra, que é definitiva (não desconta de volta)
+window._giraComprarGesto = async function (acao) {
+  if (!window.meuPerfilCompleto) return false;
+  const comprados = window.meuPerfilCompleto.gestosGiraComprados || [];
+  if (comprados.includes(acao)) return true;
+  try {
+    const payload = { ...window.meuPerfilCompleto, gestosGiraComprados: [...comprados, acao], solicitacao: 'Comprou o gesto "' + acao + '" com cristais na Nossa Terreirinha' };
+    const res = await fetch('/api/perfil', {
+      method: 'POST',
+      headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return false;
+    window.meuPerfilCompleto = payload;
+    return true;
+  } catch (e) { return false; }
+};
 
 window.meuEmail = null; window.meuId = null; window.meuPerfilCompleto = null; window._giraPendingJoin = false;
 
@@ -866,6 +970,7 @@ onAuthStateChanged(auth, async (user) => {
     if (msg) msg.style.display = 'none';
     if (btnEntrarTop) btnEntrarTop.style.display = '';
     if (logadoTop) logadoTop.style.display = 'none';
+    window._giraAtualizarSaldoUI && window._giraAtualizarSaldoUI();
     return;
   }
   window.meuEmail = user.email.toLowerCase();
@@ -881,6 +986,8 @@ onAuthStateChanged(auth, async (user) => {
     // um perfil mínimo de visitante, então sempre volta algo utilizável
     window.meuPerfilCompleto = res.ok ? await res.json() : null;
   } catch (e) { window.meuPerfilCompleto = null; }
+  _giraRecalcularMeusPontos();
+  window._giraAtualizarSaldoUI && window._giraAtualizarSaldoUI();
   // clicou "Entrar na gira" sem estar logada → assim que o login e o perfil
   // terminam de carregar, abre o editor sozinho, sem precisar clicar de novo
   if (window._giraPendingJoin) {
