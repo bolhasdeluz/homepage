@@ -34,9 +34,11 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
 .tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:3px;padding:2px 8px 2px 4px;border-radius:999px;background:rgba(255,250,242,.88);color:#3a2a24;font:700 10.5px Nunito,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(20,10,40,.2);will-change:transform}
 .tag svg{width:13px;height:13px;flex:none}
 .tag.me{background:var(--acc);color:#fff}
-.trofeu{position:absolute;left:0;top:0;display:none;align-items:center;gap:2px;will-change:transform;pointer-events:none}
-.trofeu svg{width:12px;height:12px;flex:none;filter:drop-shadow(0 1px 2px rgba(20,10,40,.5))}
-.trofeu b{font:600 9px Nunito,system-ui,sans-serif;color:#e9d9ff;text-shadow:0 1px 3px rgba(20,10,40,.7);letter-spacing:.02em}
+.tag .pos{display:inline-flex;align-items:center;gap:2px;margin-left:3px;padding-left:5px;border-left:1px solid rgba(58,42,36,.25)}
+.tag .pos svg{width:10px;height:10px;flex:none}
+.tag .pos b{font:700 9px Nunito,system-ui,sans-serif;color:#6a2f95}
+.tag.me .pos{border-left-color:rgba(255,255,255,.45)}
+.tag.me .pos b{color:#fff}
 #bot{position:fixed;left:14px;right:14px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
 #bot>*{pointer-events:auto}
 #chips{display:flex;gap:6px;padding:6px;border-radius:999px;max-width:100%;overflow-x:auto}
@@ -382,10 +384,9 @@ function fx(kind,pos){let o;
 // roda
 const BS=new Map();
 function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
- for(const[id,b]of BS)if(!ids.has(id)){S.remove(b.root);BS.delete(id);b.tag.remove();b.trofeu.remove()}
- list.forEach(d=>{let b=BS.get(d.id);const g=d.giraAvatar;const sig=[g.pele,g.roupa,g.guia,g.cab,g.cabelo,g.acao,g.veste].join();if(b&&b.sig!==sig){S.remove(b.root);b.tag.remove();b.trofeu.remove();BS.delete(d.id);b=null}
+ for(const[id,b]of BS)if(!ids.has(id)){S.remove(b.root);BS.delete(id);b.tag.remove()}
+ list.forEach(d=>{let b=BS.get(d.id);const g=d.giraAvatar;const sig=[g.pele,g.roupa,g.guia,g.cab,g.cabelo,g.acao,g.veste].join();if(b&&b.sig!==sig){S.remove(b.root);b.tag.remove();BS.delete(d.id);b=null}
   if(!b){b=build(d);b.sig=sig;b.tag=document.createElement('div');b.tag.className='tag'+(d.id===window.meuId?' me':'');lab.append(b.tag);
-   b.trofeu=document.createElement('div');b.trofeu.className='trofeu';lab.append(b.trofeu);
    BS.set(d.id,b)}b.d=d});
  // corrente dança num semicírculo do MESMO lado da Cambonagem (que fica no
  // fundo, mais afastada, do lado da mesa de apoio — ver ANG_FUNDO/arco
@@ -608,14 +609,11 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
    else b.nextFx=T+1}
   v.copy(r.position);v.y=3.05;v.project(C);const x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;
   const podeMostrar=modoNomes==='todos'||(modoNomes==='meu'&&b.d.id===window.meuId),vis=podeMostrar&&v.z<1;
-  if(b._t!==b.d.nome+b.d.giraAvatar.acao){b._t=b.d.nome+b.d.giraAvatar.acao;b.tag.innerHTML=svg(b.d.giraAvatar.acao)+'<span></span>';b.tag.lastChild.textContent=primeiroNome(b.d.nome);b.tag.className='tag'+(b.d.id===window.meuId?' me':'')}
-  b.tag.style.display=vis?'flex':'none';b.tag.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
-  const pos=topGeralPos.get(b.d.id),temTrofeu=pos&&v.z<1;
-  b.trofeu.style.display=temTrofeu?'flex':'none';
-  if(temTrofeu){
-   if(b._trofeuPos!==pos){b._trofeuPos=pos;b.trofeu.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 9 12 22 4 9z" fill="#b89ae0" stroke="#6a2f95" stroke-width="1.4"/></svg><b>'+pos+'</b>'}
-   b.trofeu.style.transform=`translate(${x}px,${y-22}px) translate(-50%,-100%)`
-  }}
+  const pos=topGeralPos.get(b.d.id);
+  if(b._t!==b.d.nome+b.d.giraAvatar.acao+'|'+pos){b._t=b.d.nome+b.d.giraAvatar.acao+'|'+pos;
+   b.tag.innerHTML=svg(b.d.giraAvatar.acao)+'<span></span>'+(pos?'<i class="pos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 9 12 22 4 9z" fill="#b89ae0" stroke="#6a2f95" stroke-width="1.4"/></svg><b>'+pos+'</b></i>':'');
+   b.tag.querySelector('span').textContent=primeiroNome(b.d.nome);b.tag.className='tag'+(b.d.id===window.meuId?' me':'')}
+  b.tag.style.display=vis?'flex':'none';b.tag.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`}
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;const k=p.t/p.life;if(k>=1){S.remove(p.o);if(p.o.material!==MC['#3a3634'])p.o.material.dispose();parts.splice(i,1);continue}
   p.o.position.x+=p.vx*dt;p.o.position.z+=p.vz*dt;p.o.position.y+=p.vy*dt;
   if(p.kind==='smoke'){p.o.scale.setScalar(.08+k*.32);p.o.material.opacity=.5*(1-k);p.vx*=.99}
