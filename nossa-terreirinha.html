@@ -215,8 +215,10 @@ const cloth=new THREE.Mesh(new THREE.CircleGeometry(1.5,40),M('#fffaf2'));cloth.
 // brilho no chão embaixo do próprio boneco de quem está logada — pra se achar
 // no meio da roda. Acompanha a posição em tempo real (muda se ela entrar na
 // roda, na cambonagem, na assistência etc.)
-const meuGlowMat=new THREE.MeshBasicMaterial({color:'#ffd76b',transparent:true,opacity:.6,depthWrite:false});
-const meuGlow=new THREE.Mesh(new THREE.RingGeometry(.7,1.15,48),meuGlowMat);meuGlow.rotation.x=-Math.PI/2;meuGlow.position.y=.017;meuGlow.visible=false;S.add(meuGlow);
+const meuGlowMat=new THREE.MeshBasicMaterial({color:'#4deaff',transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending});
+const meuGlow=new THREE.Mesh(new THREE.RingGeometry(.6,1.05,48),meuGlowMat);meuGlow.rotation.x=-Math.PI/2;meuGlow.position.y=.017;meuGlow.visible=false;S.add(meuGlow);
+const meuGlowMat2=new THREE.MeshBasicMaterial({color:'#4deaff',transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending});
+const meuGlow2=new THREE.Mesh(new THREE.RingGeometry(1.05,1.75,48),meuGlowMat2);meuGlow2.rotation.x=-Math.PI/2;meuGlow2.position.y=.016;meuGlow2.visible=false;S.add(meuGlow2);
 const cen=new THREE.Group();S.add(cen);
 {const v=sph(.42,'#b8673f',0,.42,0,cen);v.scale.set(.42,.46,.42);cyl(.16,.35,'#b8673f',0,.95,0,cen);
  for(let i=0;i<7;i++){const a=i/7*TAU,s=mk(G.cyl,'#3f8a4c',Math.cos(a)*.1,1.35,Math.sin(a)*.1,cen);s.scale.set(.025,.8,.025);s.rotation.set(Math.sin(a)*.3,0,Math.cos(a)*.3);sph(.13,i%2?'#ffffff':'#fff5d6',Math.cos(a)*.32,1.78,Math.sin(a)*.32,cen)}
@@ -451,8 +453,11 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  for(const f of flames)f.scale.y=.17+(RM?0:.03*Math.sin(T*11+f.id));
  glow.intensity=.48+(RM?0:.08*Math.sin(T*7));
  const meuB=BS.get(window.meuId);
- if(meuB){meuGlow.visible=true;meuGlow.position.x=meuB.root.position.x;meuGlow.position.z=meuB.root.position.z;meuGlowMat.opacity=.42+(RM?0:.22*Math.sin(T*3));meuGlow.rotation.z=RM?0:T*.15}
- else meuGlow.visible=false;
+ if(meuB){meuGlow.visible=true;meuGlow2.visible=true;
+  meuGlow.position.x=meuGlow2.position.x=meuB.root.position.x;meuGlow.position.z=meuGlow2.position.z=meuB.root.position.z;
+  meuGlowMat.opacity=.75+(RM?0:.2*Math.sin(T*3));meuGlowMat2.opacity=.3+(RM?0:.18*Math.sin(T*3+1));
+  meuGlow.rotation.z=RM?0:T*.15;meuGlow2.rotation.z=RM?0:-T*.1}
+ else{meuGlow.visible=false;meuGlow2.visible=false}
  for(const b of BS.values()){const r=b.root;r.position.x+=(b.tx-r.position.x)*.08;r.position.z+=(b.tz-r.position.z)*.08;r.rotation.y+=((b.ty-r.rotation.y+Math.PI*3)%TAU-Math.PI)*.08;
   const t=RM?b.ph:T+b.ph;pose(b,t,RM?0:dt);
   if(!RM&&T>b.nextFx){const a=b.d.giraAvatar.acao;
