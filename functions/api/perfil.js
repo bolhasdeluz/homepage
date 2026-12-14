@@ -414,7 +414,11 @@ export async function onRequest(context) {
         // então sobrescreve a ação (sem gravar, só na resposta)
         if (papel === 'cambona') giraAvatar.acao = 'vela';
         else if (papel === 'assistencia') giraAvatar.acao = 'sentado';
-        return { id: hashEstavel(p.email).toString(36), nome: p.nome, papel, giraAvatar };
+        // subPapel: qual cargo exato dentro da cambonagem (cambona na
+        // frente, ogaygua atrás) — é um cargo público da casa, não é dado
+        // sensível, só pra separar as duas fileiras na mesa de apoio
+        const subPapel = papel === 'cambona' ? (p.cargo || '').trim().toLowerCase() : null;
+        return { id: hashEstavel(p.email).toString(36), nome: p.nome, papel, subPapel, giraAvatar };
       });
     return new Response(JSON.stringify(bonecos), { status: 200, headers: CORS });
   }

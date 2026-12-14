@@ -177,6 +177,10 @@ function calcularPapel(perfil){
   const efetivo = GRUPOS_LEGADO_PARA_ASSISTENCIA.has(g) ? 'assistencia' : g;
   return efetivo==='filhas' ? 'corrente' : 'assistencia';
 }
+function calcularSubPapel(perfil){
+  const c=(perfil&&perfil.cargo||'').trim().toLowerCase();
+  return CARGOS_CAMBONAGEM.has(c)?c:null;
+}
 
 let seed=5;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 let editing=null;
@@ -308,12 +312,22 @@ function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
  // do raio da roda (ver papelNaGira, calculado no servidor/calcularPapel).
  // quem escolheu tocar atabaque também sai da roda — toca de fora, não dança
  const corrente=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao!=='atabaque');
- const cambonas=list.filter(d=>d.papel==='cambona');
+ const cambonas=list.filter(d=>d.papel==='cambona'&&d.subPapel!=='ogaygua');
+ const ogayguas=list.filter(d=>d.papel==='cambona'&&d.subPapel==='ogaygua');
  const assistencia=list.filter(d=>d.papel==='assistencia');
  const atabaqueiros=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao==='atabaque');
  const n=corrente.length,Rr=Math.max(3.4,n*1.75/TAU);chalk.scale.set(Rr+1.1,Rr+1.1,1);
  corrente.forEach((d,i)=>{const b=BS.get(d.id),th=i/n*TAU;b.tx=Math.sin(th)*Rr;b.tz=Math.cos(th)*Rr;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
- cambonas.forEach((d,i)=>{const b=BS.get(d.id);b.tx=MESA_POS.x-.9+i*.9;b.tz=MESA_POS.z+1.3;b.ty=Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
+ // cambonagem fica num semicírculo acompanhando a roda principal, do lado
+ // da mesa de apoio: cambona na fileira da frente (mais perto da roda),
+ // ogaygua numa segunda fileira atrás — nunca em linha reta, pra não
+ // amontoar quando tem muita gente cambonando
+ const arco=(grupo,R)=>{const m=grupo.length;if(!m)return;const spread=Math.min(Math.PI*.46,.3+m*.13);
+  grupo.forEach((d,i)=>{const b=BS.get(d.id),th=m===1?Math.PI/2:(Math.PI/2-spread)+i/(m-1)*(2*spread);
+   b.tx=Math.sin(th)*R;b.tz=Math.cos(th)*R;b.ty=th+Math.PI;
+   if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}})};
+ arco(cambonas,Math.max(MESA_POS.x-1.3,Rr+1.8));
+ arco(ogayguas,Math.max(MESA_POS.x+1.1,Rr+3.1));
  atualizarCadeiras(assistencia.length);
  assistencia.forEach((d,i)=>{const b=BS.get(d.id);b.tx=CADEIRAS_X+.6;b.tz=(i-(assistencia.length-1)/2)*1.1;b.ty=Math.PI/2;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  const atZ=-(Rr+2.3);
@@ -375,7 +389,7 @@ window._giraEntrarNaRoda=async function(){
   let entrada=real.find(d=>d.id===window.meuId);
   if(!entrada){
     const perfil=window.meuPerfilCompleto;
-    entrada={id:window.meuId,nome:(perfil&&perfil.nome)||'',papel:calcularPapel(perfil),giraAvatar:JSON.parse(JSON.stringify((perfil&&perfil.giraAvatar)||window._giraPadraoLocal()))};
+    entrada={id:window.meuId,nome:(perfil&&perfil.nome)||'',papel:calcularPapel(perfil),subPapel:calcularSubPapel(perfil),giraAvatar:JSON.parse(JSON.stringify((perfil&&perfil.giraAvatar)||window._giraPadraoLocal()))};
     real=[...real,entrada];sync();fit();
   }
   window._giraAbrirEditor(entrada);
