@@ -389,8 +389,9 @@ function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
  atualizarFileira(filDir,ANG_DIR,RASSIST,nDir);
  assistEsq.forEach((d,i)=>{const b=BS.get(d.id),th=anguloFileira(ANG_ESQ,RASSIST,nEsq,i);b.tx=Math.sin(th)*RASSIST;b.tz=Math.cos(th)*RASSIST;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  assistDir.forEach((d,i)=>{const b=BS.get(d.id),th=anguloFileira(ANG_DIR,RASSIST,nDir,i);b.tx=Math.sin(th)*RASSIST;b.tz=Math.cos(th)*RASSIST;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
- const atZ=-(Rr+2.3);
- atabaqueiros.forEach((d,i)=>{const b=BS.get(d.id);b.tx=(i-(atabaqueiros.length-1)/2)*1.3;b.tz=atZ;b.ty=0;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
+ // quem toca atabaque fica do lado do altar, de frente pra roda (não de
+ // frente pro altar, que é o lugar de quem bate cabeça)
+ atabaqueiros.forEach((d,i)=>{const b=BS.get(d.id);b.tx=ALTAR_POS.x+.4;b.tz=ALTAR_POS.z+2.6+i*1.3;b.ty=Math.PI/2;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  // quem escolhe "Batendo cabeça" vai pra frente do altar, de frente pra
  // ele — não entra na roda nem fica perto da Cambonagem
  baterCabeca.forEach((d,i)=>{const b=BS.get(d.id);b.tx=ALTAR_POS.x+3.3;b.tz=ALTAR_POS.z+(i-(baterCabeca.length-1)/2)*1.1;b.ty=-Math.PI/2;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
