@@ -34,6 +34,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
 .tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:3px;padding:2px 8px 2px 4px;border-radius:999px;background:rgba(255,250,242,.88);color:#3a2a24;font:700 10.5px Nunito,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(20,10,40,.2);will-change:transform}
 .tag svg{width:13px;height:13px;flex:none}
 .tag.me{background:var(--acc);color:#fff}
+.trofeu{position:absolute;left:0;top:0;font-size:17px;text-shadow:0 2px 4px rgba(20,10,40,.4);will-change:transform;pointer-events:none}
 #bot{position:fixed;left:14px;right:14px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
 #bot>*{pointer-events:auto}
 #chips{display:flex;gap:6px;padding:6px;border-radius:999px;max-width:100%;overflow-x:auto}
@@ -46,6 +47,11 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
 #ed h2{font-size:22px;padding-right:40px}
 #ed h3{font-size:15px;margin:16px 0 8px}
 .x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--soft);font:800 20px Nunito;cursor:pointer}
+#quizOverlay{position:fixed;inset:0;background:rgba(20,10,40,.55);z-index:40;display:none;align-items:center;justify-content:center;padding:18px}
+#quizOverlay.on{display:flex}
+#quizModal{position:relative;width:min(640px,100%);height:min(820px,94vh);padding:0;display:flex;flex-direction:column;overflow:hidden}
+#quizModal .x{z-index:1;background:rgba(255,250,242,.9)}
+#quizFrame{flex:1;width:100%;border:0;border-radius:22px}
 #edNome{margin-top:10px;font:700 18px Fredoka,sans-serif;color:var(--ink)}
 .sw{display:flex;flex-wrap:wrap;gap:8px}
 .sw button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(58,42,36,.18);cursor:pointer;background:var(--c);padding:0}
@@ -117,6 +123,13 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
  <div class="row"><button class="b pri" id="edOk" type="button">Pronto</button></div>
  <p class="note" id="edStatus">Fica salvo no seu perfil — todo mundo vê igual.</p>
 </section>
+
+<div id="quizOverlay" role="dialog" aria-label="Verdadeiro ou Falso">
+ <section class="pn" id="quizModal">
+  <button class="x" id="quizX" aria-label="Fechar">×</button>
+  <iframe id="quizFrame" title="Verdadeiro ou Falso" src="about:blank"></iframe>
+ </section>
+</div>
 
 <div id="bot">
  <button class="b pri" id="join" type="button">Entrar na gira</button>
@@ -290,6 +303,17 @@ function atualizarFileira(st,centro,R,n){
  st.n=n;st.R=R;
 }
 
+// token do Verdadeiro ou Falso — flutua no centro vazio da roda; clicar nele
+// abre o quiz de verdade (quiz.html) como pop-up, sem sair da página (ver
+// abrirQuiz e o tratamento de userData.quizToken no clique do canvas)
+const quizToken=new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),new THREE.MeshStandardMaterial({color:'#8a3fb5',emissive:'#6a2f95',emissiveIntensity:.6,roughness:.25,metalness:.15}));
+quizToken.position.set(0,1.15,0);quizToken.castShadow=true;quizToken.userData.quizToken=true;S.add(quizToken);
+const quizTokenGlow=new THREE.PointLight(0xaa66e0,.7,4,2);quizTokenGlow.position.set(0,1.15,0);S.add(quizTokenGlow);
+cyl(.42,.08,'#5a3a70',0,.3,0,S);
+const quizTokenTag=document.createElement('div');quizTokenTag.className='tag';quizTokenTag.style.cssText='cursor:pointer;pointer-events:auto';
+quizTokenTag.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17a5.5 5.5 0 0 1 11 0v1h-11z" fill="#e9b949"/><circle cx="12" cy="20" r="1.7" fill="#e9b949"/><rect x="11" y="3" width="2" height="7" rx="1" fill="#8a3fb5"/></svg><span>Verdadeiro ou Falso</span>';
+quizTokenTag.onclick=abrirQuiz;lab.append(quizTokenTag);
+
 // bonecos
 const shMat=new THREE.MeshBasicMaterial({color:'#2a1a20',transparent:true,opacity:.18});
 const ringMat=new THREE.MeshBasicMaterial({color:'#e9b949'});
@@ -350,9 +374,11 @@ function fx(kind,pos){let o;
 // roda
 const BS=new Map();
 function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
- for(const[id,b]of BS)if(!ids.has(id)){S.remove(b.root);BS.delete(id);b.tag.remove()}
- list.forEach(d=>{let b=BS.get(d.id);const g=d.giraAvatar;const sig=[g.pele,g.roupa,g.guia,g.cab,g.cabelo,g.acao,g.veste].join();if(b&&b.sig!==sig){S.remove(b.root);b.tag.remove();BS.delete(d.id);b=null}
-  if(!b){b=build(d);b.sig=sig;b.tag=document.createElement('div');b.tag.className='tag'+(d.id===window.meuId?' me':'');lab.append(b.tag);BS.set(d.id,b)}b.d=d});
+ for(const[id,b]of BS)if(!ids.has(id)){S.remove(b.root);BS.delete(id);b.tag.remove();b.trofeu.remove()}
+ list.forEach(d=>{let b=BS.get(d.id);const g=d.giraAvatar;const sig=[g.pele,g.roupa,g.guia,g.cab,g.cabelo,g.acao,g.veste].join();if(b&&b.sig!==sig){S.remove(b.root);b.tag.remove();b.trofeu.remove();BS.delete(d.id);b=null}
+  if(!b){b=build(d);b.sig=sig;b.tag=document.createElement('div');b.tag.className='tag'+(d.id===window.meuId?' me':'');lab.append(b.tag);
+   b.trofeu=document.createElement('div');b.trofeu.className='trofeu';b.trofeu.textContent='🏆';b.trofeu.style.display='none';lab.append(b.trofeu);
+   BS.set(d.id,b)}b.d=d});
  // corrente dança num semicírculo do MESMO lado da Cambonagem (que fica no
  // fundo, mais afastada, do lado da mesa de apoio — ver ANG_FUNDO/arco
  // abaixo), girada de costas pro altar (que fica no lado oposto, ver
@@ -434,6 +460,12 @@ function fecharSemSalvar(){
   $('#ed').classList.remove('on');editing=null;backupAntesEditar=null;
 }
 $('#edX').onclick=fecharSemSalvar;
+// pop-up do Verdadeiro ou Falso — abre o quiz de verdade (quiz.html) num
+// iframe, sem sair da Nossa Terreirinha; clicar no token na cena abre isso
+function abrirQuiz(){$('#quizFrame').src='/quiz.html';$('#quizOverlay').classList.add('on')}
+function fecharQuiz(){$('#quizOverlay').classList.remove('on');$('#quizFrame').src='about:blank'}
+$('#quizX').onclick=fecharQuiz;
+$('#quizOverlay').addEventListener('click',e=>{if(e.target.id==='quizOverlay')fecharQuiz()});
 $('#edOk').onclick=async function(){
   if(!editing)return;
   const btn=$('#edOk'),status=$('#edStatus');
@@ -464,6 +496,19 @@ window._giraEntrarNaRoda=async function(){
 // lado (enablePan) e focar num boneco específico, é fácil se perder; esse
 // botão sempre volta pra visão geral, não só quando tá com foco em alguém
 let focando=null;
+// ids dos bonecos que estão no topo do ranking geral da casa (Palavra do Dia +
+// Verdadeiro ou Falso + Complete o Ponto + De Quem é Esse Ponto) — ver
+// window._giraMarcarTopGeral, chamada pelo módulo do Firebase depois de ler
+// os resultados no Firestore (mesmas coleções que o Quadro de Medalhas usa)
+let topGeralIds=new Set();
+window._giraMarcarTopGeral=function(nomesTop){
+ // compara só o primeiro nome — quem joga o quiz às vezes digita só o
+ // primeiro nome, então bater o nome completo perderia esse boneco
+ const norm=s=>primeiroNome(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+ const alvos=new Set((nomesTop||[]).map(norm));
+ topGeralIds=new Set(all().filter(d=>alvos.has(norm(d.nome))).map(d=>d.id));
+ sync();
+};
 function focarBoneco(d){const b=BS.get(d.id);if(!b||!ctl)return;
  const p=b.root.position;ctl.target.set(p.x,1.1,p.z);
  const dir=C.position.clone().sub(ctl.target);if(dir.lengthSq()<1)dir.set(0,1.1,2.2);dir.setLength(4.5);
@@ -475,7 +520,9 @@ $('#tFoco').onclick=sairDoFoco;
 const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null,infoT=0;
 cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
 cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,C);
- const h=ray.intersectObjects(S.children,true).find(i=>i.object.userData.bid);const el=$('#info');if(!h){el.classList.remove('on');return}
+ const acertos=ray.intersectObjects(S.children,true);
+ if(acertos.find(i=>i.object.userData.quizToken)){abrirQuiz();return}
+ const h=acertos.find(i=>i.object.userData.bid);const el=$('#info');if(!h){el.classList.remove('on');return}
  const d=all().find(x=>x.id===h.object.userData.bid);if(!d)return;
  const souEu=d.id===window.meuId,jaFocado=focando===d.id;
  el.innerHTML=`${svg(d.giraAvatar.acao)}<span><span class="t"></span><br><small></small></span>`+
@@ -525,6 +572,10 @@ function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;
  for(const f of flames)f.scale.y=.17+(RM?0:.03*Math.sin(T*11+f.id));
  glow.intensity=.48+(RM?0:.08*Math.sin(T*7));
+ quizToken.rotation.y=RM?0:T*.6;quizToken.position.y=1.15+(RM?0:.06*Math.sin(T*1.8));quizTokenGlow.intensity=.6+(RM?0:.15*Math.sin(T*3));
+ v.copy(quizToken.position);v.y+=.55;v.project(C);
+ quizTokenTag.style.display=v.z<1?'flex':'none';
+ quizTokenTag.style.transform=`translate(${(v.x+1)/2*innerWidth}px,${(1-v.y)/2*innerHeight}px) translate(-50%,-100%)`;
  const meuB=BS.get(window.meuId);
  if(meuB){meuGlow.visible=true;meuGlow2.visible=true;
   meuGlow.position.x=meuGlow2.position.x=meuB.root.position.x;meuGlow.position.z=meuGlow2.position.z=meuB.root.position.z;
@@ -542,7 +593,9 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
   v.copy(r.position);v.y=3.05;v.project(C);const x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;
   const podeMostrar=modoNomes==='todos'||(modoNomes==='meu'&&b.d.id===window.meuId),vis=podeMostrar&&v.z<1;
   if(b._t!==b.d.nome+b.d.giraAvatar.acao){b._t=b.d.nome+b.d.giraAvatar.acao;b.tag.innerHTML=svg(b.d.giraAvatar.acao)+'<span></span>';b.tag.lastChild.textContent=primeiroNome(b.d.nome);b.tag.className='tag'+(b.d.id===window.meuId?' me':'')}
-  b.tag.style.display=vis?'flex':'none';b.tag.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`}
+  b.tag.style.display=vis?'flex':'none';b.tag.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
+  const temTrofeu=topGeralIds.has(b.d.id)&&v.z<1;
+  b.trofeu.style.display=temTrofeu?'block':'none';if(temTrofeu)b.trofeu.style.transform=`translate(${x}px,${y-24}px) translate(-50%,-100%)`}
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;const k=p.t/p.life;if(k>=1){S.remove(p.o);if(p.o.material!==MC['#3a3634'])p.o.material.dispose();parts.splice(i,1);continue}
   p.o.position.x+=p.vx*dt;p.o.position.z+=p.vz*dt;p.o.position.y+=p.vy*dt;
   if(p.kind==='smoke'){p.o.scale.setScalar(.08+k*.32);p.o.material.opacity=.5*(1-k);p.vx*=.99}
@@ -573,6 +626,8 @@ no perfil de verdade; a roda em si (ver acima) é pública pra qualquer um ver -
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getFirestore, collection, getDocs }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const FIREBASE_CONFIG_PROD = {
   apiKey: "AIzaSyDZ_vFMHZ7t7nyJWJPRfD280VZzagqY5Ws",
@@ -596,6 +651,48 @@ const FIREBASE_CONFIG_STAGING = {
 const firebaseConfig = location.hostname.endsWith('.pages.dev') ? FIREBASE_CONFIG_STAGING : FIREBASE_CONFIG_PROD;
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const db = getFirestore(app);
+
+// ranking geral da casa (mesmas 4 coleções que o Quadro de Medalhas usa em
+// index.html: Palavra do Dia, Verdadeiro ou Falso, Complete o Ponto, De Quem
+// é Esse Ponto) — só pra saber quem tá no topo e colocar o troféu em cima
+// do boneco. Agrega por nome normalizado (não dá pra achar o e-mail a
+// partir do uid do Firebase Auth aqui, então nome é o único vínculo comum
+// entre os resultados dos jogos e o perfil/boneco da Nossa Terreirinha)
+async function girapontosDe(colecao) {
+  try {
+    const snap = await getDocs(collection(db, colecao));
+    const porNome = new Map();
+    snap.forEach(docSnap => {
+      const r = docSnap.data();
+      const norm = (r.nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+      if (!norm) return;
+      porNome.set(norm, (porNome.get(norm) || 0) + (r.pontos || 0));
+    });
+    return porNome;
+  } catch (e) { console.warn('gira ranking geral,', colecao, e); return new Map(); }
+}
+(async function giraCarregarTopGeral() {
+  try {
+    const [ocultosSnap, ...mapas] = await Promise.all([
+      getDocs(collection(db, 'jogos_visibilidade_ranking')).catch(() => null),
+      girapontosDe('palavra_dia_resultados'),
+      girapontosDe('quiz_fundamentos_resultados'),
+      girapontosDe('completa_ponto_resultados'),
+      girapontosDe('dequem_resultados'),
+    ]);
+    const ocultosGeral = new Set();
+    if (ocultosSnap) ocultosSnap.forEach(d => { if (d.data().geral) ocultosGeral.add(d.id); });
+    const total = new Map();
+    for (const mapa of mapas) for (const [nome, pontos] of mapa) total.set(nome, (total.get(nome) || 0) + pontos);
+    const ranking = [...total.entries()]
+      .filter(([nome]) => !ocultosGeral.has('nome:' + nome))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([nome]) => nome);
+    if (ranking.length && window._giraMarcarTopGeral) window._giraMarcarTopGeral(ranking);
+  } catch (e) { console.warn('gira top geral:', e); }
+})();
 
 // mesmas opções do editor, só pra montar um boneco padrão local enquanto o
 // perfil de verdade ainda não carregou (evita um "pulo" visual)
