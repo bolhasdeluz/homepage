@@ -610,8 +610,8 @@ function size(){R.setSize(innerWidth,innerHeight,false);C.aspect=innerWidth/inne
 const ro=new ResizeObserver(()=>{size();fit()});ro.observe(document.body);
 // três modos, um botão só, cicla a cada clique: todos -> só o meu -> nenhum -> todos...
 // o texto do botão sempre descreve o que o PRÓXIMO clique vai fazer
-const NOMES_PROXIMO={todos:'Mostrar só meu nome',meu:'Ocultar nomes',nenhum:'Mostrar nomes'};
-const NOMES_SEGUINTE={todos:'meu',meu:'nenhum',nenhum:'todos'};
+const NOMES_PROXIMO={todos:'Mostrar só meu nome',meu:'Mostrar só o pódio',podio:'Ocultar nomes',nenhum:'Mostrar nomes'};
+const NOMES_SEGUINTE={todos:'meu',meu:'podio',podio:'nenhum',nenhum:'todos'};
 let modoNomes='todos';
 $('#tNames').onclick=e=>{modoNomes=NOMES_SEGUINTE[modoNomes];e.currentTarget.setAttribute('aria-pressed',modoNomes!=='nenhum');e.currentTarget.textContent=NOMES_PROXIMO[modoNomes]};
 function setGirar(on){if(!ctl)return;ctl.autoRotate=on;
@@ -671,14 +671,15 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
    else if(a==='sineta'){b.hR.getWorldPosition(wp);wp.y-=.1;fx('shine',wp);b.nextFx=T+.18}
    else b.nextFx=T+1}
   v.copy(r.position);v.y=3.05;v.project(C);const x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;
-  const podeMostrar=modoNomes==='todos'||(modoNomes==='meu'&&b.d.id===window.meuId),vis=podeMostrar&&v.z<1;
-  if(b._t!==b.d.nome+b.d.giraAvatar.acao){b._t=b.d.nome+b.d.giraAvatar.acao;b.tag.innerHTML=svg(b.d.giraAvatar.acao)+'<span></span>';b.tag.lastChild.textContent=primeiroNome(b.d.nome);b.tag.className='tag'+(b.d.id===window.meuId?' me':'')}
-  b.tag.style.display=vis?'flex':'none';b.tag.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
   const itensPos=[];
   const pPal=topPalavraPos.get(b.d.id);if(pPal)itensPos.push([pPal,'#d99a2b','#b9790a']);
   const pQuiz=topQuizPos.get(b.d.id);if(pQuiz)itensPos.push([pQuiz,'#8a3fb5','#6a2f95']);
   const pComp=topCompletePos.get(b.d.id);if(pComp)itensPos.push([pComp,'#d4607a','#a63a52']);
-  const showPos=itensPos.length>0&&v.z<1;
+  const temPodio=itensPos.length>0;
+  const podeMostrar=modoNomes==='todos'||(modoNomes==='meu'&&b.d.id===window.meuId)||(modoNomes==='podio'&&temPodio),vis=podeMostrar&&v.z<1;
+  if(b._t!==b.d.nome+b.d.giraAvatar.acao){b._t=b.d.nome+b.d.giraAvatar.acao;b.tag.innerHTML=svg(b.d.giraAvatar.acao)+'<span></span>';b.tag.lastChild.textContent=primeiroNome(b.d.nome);b.tag.className='tag'+(b.d.id===window.meuId?' me':'')}
+  b.tag.style.display=vis?'flex':'none';b.tag.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
+  const showPos=temPodio&&v.z<1;
   b.posEl.style.display=showPos?'flex':'none';
   if(showPos){
    const chave=itensPos.map(it=>it.join()).join('|');
