@@ -452,6 +452,11 @@ const db   = getFirestore(app);
 const provider = new GoogleAuthProvider();
 
 let currentUser = null;
+// quando essa página abre dentro de um pop-up (ex: Nossa Terreirinha), quem
+// chamou já sabe o nome de quem tá logada e manda aqui — evita pedir de novo
+// e garante que o resultado vincula com a pessoa certa mesmo que o login do
+// Firebase não seja detectado a tempo dentro do iframe
+const QZ_NOME_FORCADO = (new URLSearchParams(location.search).get('nome') || '').trim();
 
 document.getElementById('login-btn').addEventListener('click', () => {
   signInWithPopup(auth, provider).catch(e => console.warn('login:', e));
@@ -484,8 +489,16 @@ onAuthStateChanged(auth, (user) => {
     avatarEl.style.display = 'none';
     loginBtn.style.display = 'inline-block';
     logoutBtn.style.display = 'none';
-    inpNome.style.display = 'block';
-    saudacao.style.display = 'none';
+    // mesmo sem detectar login de verdade aqui dentro, se quem abriu o
+    // pop-up já mandou o nome (?nome=), usa ele direto em vez de pedir
+    if (QZ_NOME_FORCADO) {
+      inpNome.style.display = 'none';
+      saudacaoNome.textContent = QZ_NOME_FORCADO;
+      saudacao.style.display = 'block';
+    } else {
+      inpNome.style.display = 'block';
+      saudacao.style.display = 'none';
+    }
     document.getElementById('qz-progresso-geral').style.display = 'none';
     document.getElementById('qz-btn-revisar').style.display = 'none';
     qzProgresso = {};
@@ -1555,7 +1568,7 @@ qzRenderContadorDia();
 
 document.getElementById('qz-btn-comecar').addEventListener('click', async () => {
   await qzEdicoesProntas; // garante que a rodada usa o texto/gabarito já editado, se houver
-  qzNome = currentUser ? (currentUser.displayName || currentUser.email) : document.getElementById('qz-inp-nome').value.trim();
+  qzNome = currentUser ? (currentUser.displayName || currentUser.email) : (QZ_NOME_FORCADO || document.getElementById('qz-inp-nome').value.trim());
   if (!qzNome) { document.getElementById('qz-inp-nome').focus(); return; }
 
   // admin joga sem limite diário e vê todas as perguntas da categoria (não só a leva
