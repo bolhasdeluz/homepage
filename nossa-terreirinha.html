@@ -88,6 +88,13 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
    <h1>Nossa Terreirinha</h1>
    <p>Cada boneco é alguém da nossa casa ✦</p>
  </div>
+ <div class="pn" id="loginTop" style="padding:8px 14px;display:flex;align-items:center;gap:8px">
+   <button class="b pri" id="btnEntrarTop" type="button" style="min-height:40px;font-size:13px;padding:0 16px">Entrar</button>
+   <div id="logadoTop" style="display:none;align-items:center;gap:8px">
+     <span id="logadoNomeTop" style="font-weight:800"></span>
+     <button class="b" id="btnSairTop" type="button" style="min-height:36px;font-size:12px;padding:0 12px">Sair</button>
+   </div>
+ </div>
  <div class="tg"><button class="b" id="tNames" aria-pressed="true">Ocultar nomes</button><button class="b" id="tRot" aria-pressed="false">Girar câmera</button></div>
 </div>
 
@@ -513,6 +520,10 @@ $('#join').onclick=function(){
   if(window.meuEmail){ window._giraEntrarNaRoda && window._giraEntrarNaRoda(); }
   else { window._giraPendingJoin=true; window.loginGoogle && window.loginGoogle(); }
 };
+// login explícito lá em cima (mesmo Google do resto do site) — só logada é
+// que o botão de baixo libera "Editar meu boneco" em vez de "Entrar na gira"
+$('#btnEntrarTop').onclick=()=>{window.loginGoogle && window.loginGoogle()};
+$('#btnSairTop').onclick=()=>{window.logoutGoogle && window.logoutGoogle()};
 
 fetch('/api/visita?pagina=nossa-terreirinha', { method: 'POST' }).catch(() => {});
 }
@@ -522,7 +533,7 @@ fetch('/api/visita?pagina=nossa-terreirinha', { method: 'POST' }).catch(() => {}
 no perfil de verdade; a roda em si (ver acima) é pública pra qualquer um ver -->
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged }
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 
 const FIREBASE_CONFIG_PROD = {
@@ -557,6 +568,9 @@ window._giraPadraoLocal = function () {
 window.loginGoogle = async function () {
   try { await signInWithPopup(auth, new GoogleAuthProvider()); }
   catch (e) { console.warn('login google:', e); const m = document.getElementById('loginMsg'); if (m) { m.style.display = 'block'; m.textContent = 'Não consegui entrar — tenta de novo.'; } }
+};
+window.logoutGoogle = async function () {
+  try { await signOut(auth); } catch (e) { console.warn('logout google:', e); }
 };
 
 // ID token do Firebase em cache, pra provar de verdade quem está logada
@@ -598,15 +612,23 @@ onAuthStateChanged(auth, async (user) => {
   await _atualizarIdToken(user);
   const joinBtn = document.getElementById('join');
   const msg = document.getElementById('loginMsg');
+  const btnEntrarTop = document.getElementById('btnEntrarTop');
+  const logadoTop = document.getElementById('logadoTop');
+  const logadoNomeTop = document.getElementById('logadoNomeTop');
   if (!user || !user.email) {
     window.meuEmail = null; window.meuId = null; window.meuPerfilCompleto = null;
     if (joinBtn) joinBtn.textContent = 'Entrar na gira';
     if (msg) msg.style.display = 'none';
+    if (btnEntrarTop) btnEntrarTop.style.display = '';
+    if (logadoTop) logadoTop.style.display = 'none';
     return;
   }
   window.meuEmail = user.email.toLowerCase();
   window.meuId = hashEstavel(window.meuEmail).toString(36);
   if (joinBtn) joinBtn.textContent = 'Editar meu boneco';
+  if (btnEntrarTop) btnEntrarTop.style.display = 'none';
+  if (logadoTop) logadoTop.style.display = 'flex';
+  if (logadoNomeTop) logadoNomeTop.textContent = 'Olá, ' + (((user.displayName || '').trim().split(/\s+/)[0]) || 'você');
   try {
     const res = await fetch(`/api/perfil?email=${encodeURIComponent(window.meuEmail)}`, { headers: cabecalhosUsuario() });
     // o perfil (criado em index.html, no primeiro login de verdade) já deve
