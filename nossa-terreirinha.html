@@ -335,6 +335,21 @@ const palavraTokenTag=document.createElement('div');palavraTokenTag.className='t
 palavraTokenTag.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c2.5-1.3 5.5-1.3 8 0v13c-2.5-1.3-5.5-1.3-8 0z" fill="#e9b949"/><path d="M20 5.5c-2.5-1.3-5.5-1.3-8 0v13c2.5-1.3 5.5-1.3 8 0z" fill="#d99a2b"/></svg><span>Palavra do Dia</span>';
 palavraTokenTag.onclick=abrirPalavra;lab.append(palavraTokenTag);
 
+// token do Complete o Ponto — mesmo esquema dos dois acima, numa terceira
+// posição da borda (também perto dos vasos); abre jogo.html, que é de OUTRO
+// domínio (pontoscantados.pages.dev, mesmo projeto Firebase) — por isso usa
+// abrirJogoExterno (token de handoff) em vez de abrirJogoPopup (?nome=)
+const COMPLETE_TOKEN_POS={x:1.8,z:-11.2};
+const completeToken=new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),new THREE.MeshStandardMaterial({color:'#d4607a',emissive:'#a63a52',emissiveIntensity:.6,roughness:.25,metalness:.15}));
+completeToken.position.set(COMPLETE_TOKEN_POS.x,1.15,COMPLETE_TOKEN_POS.z);completeToken.castShadow=true;completeToken.userData.completeToken=true;S.add(completeToken);
+const completeTokenHit=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+completeTokenHit.userData.completeToken=true;completeToken.add(completeTokenHit);
+const completeTokenGlow=new THREE.PointLight(0xe08aa0,.7,4,2);completeTokenGlow.position.set(COMPLETE_TOKEN_POS.x,1.15,COMPLETE_TOKEN_POS.z);S.add(completeTokenGlow);
+cyl(.42,.08,'#5a2e3a',COMPLETE_TOKEN_POS.x,.3,COMPLETE_TOKEN_POS.z,S);
+const completeTokenTag=document.createElement('div');completeTokenTag.className='tag';completeTokenTag.style.cssText='cursor:pointer;pointer-events:auto';
+completeTokenTag.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="18" r="3" fill="#d4607a"/><circle cx="16" cy="16" r="3" fill="#d4607a"/><path d="M10 18V5l9-2v11" stroke="#a63a52" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Complete o Ponto</span>';
+completeTokenTag.onclick=abrirComplete;lab.append(completeTokenTag);
+
 // bonecos
 const shMat=new THREE.MeshBasicMaterial({color:'#2a1a20',transparent:true,opacity:.18});
 const ringMat=new THREE.MeshBasicMaterial({color:'#e9b949'});
@@ -496,6 +511,25 @@ function abrirJogoPopup(src,titulo){
 }
 function abrirQuiz(){abrirJogoPopup('/quiz.html','Verdadeiro ou Falso')}
 function abrirPalavra(){abrirJogoPopup('/palavra.html','Palavra do Dia')}
+// Complete o Ponto é de outro domínio (pontoscantados.pages.dev, mesmo
+// projeto Firebase) — a sessão de login não atravessa domínios sozinha,
+// então manda um token de handoff de curta duração (mesmo mecanismo do
+// botão de Jogos do site principal, ver abrirComHandoff no index.html) em
+// vez do ?nome= usado pelos jogos do mesmo domínio
+async function abrirComplete(){
+  const titulo='Complete o Ponto';let hash='';
+  try{
+    const idToken=window._ntGetIdToken&&await window._ntGetIdToken();
+    if(idToken){
+      const res=await fetch('/api/mint-handoff-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken})});
+      if(res.ok){const j=await res.json();if(j.customToken)hash='#ct='+encodeURIComponent(j.customToken)}
+    }
+  }catch(e){}
+  $('#quizFrame').src='https://pontoscantados.pages.dev/jogo.html'+hash;
+  $('#quizFrame').title=titulo;
+  $('#quizOverlay').setAttribute('aria-label',titulo);
+  $('#quizOverlay').classList.add('on');
+}
 function fecharQuiz(){$('#quizOverlay').classList.remove('on');$('#quizFrame').src='about:blank'}
 $('#quizX').onclick=fecharQuiz;
 $('#quizOverlay').addEventListener('click',e=>{if(e.target.id==='quizOverlay')fecharQuiz()});
@@ -557,6 +591,7 @@ cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.cli
  const acertos=ray.intersectObjects(S.children,true);
  if(acertos.find(i=>i.object.userData.quizToken)){abrirQuiz();return}
  if(acertos.find(i=>i.object.userData.palavraToken)){abrirPalavra();return}
+ if(acertos.find(i=>i.object.userData.completeToken)){abrirComplete();return}
  const h=acertos.find(i=>i.object.userData.bid);const el=$('#info');if(!h){el.classList.remove('on');return}
  const d=all().find(x=>x.id===h.object.userData.bid);if(!d)return;
  const souEu=d.id===window.meuId,jaFocado=focando===d.id;
@@ -615,6 +650,10 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  v.copy(palavraToken.position);v.y+=.55;v.project(C);
  palavraTokenTag.style.display=v.z<1?'flex':'none';
  palavraTokenTag.style.transform=`translate(${(v.x+1)/2*innerWidth}px,${(1-v.y)/2*innerHeight}px) translate(-50%,-100%)`;
+ completeToken.rotation.y=RM?0:T*.6;completeToken.position.y=1.15+(RM?0:.06*Math.sin(T*1.8+2));completeTokenGlow.intensity=.6+(RM?0:.15*Math.sin(T*3+2));
+ v.copy(completeToken.position);v.y+=.55;v.project(C);
+ completeTokenTag.style.display=v.z<1?'flex':'none';
+ completeTokenTag.style.transform=`translate(${(v.x+1)/2*innerWidth}px,${(1-v.y)/2*innerHeight}px) translate(-50%,-100%)`;
  const meuB=BS.get(window.meuId);
  if(meuB){meuGlow.visible=true;meuGlow2.visible=true;
   meuGlow.position.x=meuGlow2.position.x=meuB.root.position.x;meuGlow.position.z=meuGlow2.position.z=meuB.root.position.z;
@@ -668,7 +707,7 @@ fetch('/api/visita?pagina=nossa-terreirinha', { method: 'POST' }).catch(() => {}
 no perfil de verdade; a roda em si (ver acima) é pública pra qualquer um ver -->
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, getIdToken }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getFirestore, collection, getDocs }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
@@ -750,6 +789,12 @@ window.loginGoogle = async function () {
 };
 window.logoutGoogle = async function () {
   try { await signOut(auth); } catch (e) { console.warn('logout google:', e); }
+};
+// usado pro handoff de login automático pro Complete o Ponto (outro domínio,
+// mesmo projeto Firebase) — mesmo mecanismo que o index.html já usa
+window._ntGetIdToken = async function () {
+  if (!auth.currentUser) return null;
+  try { return await getIdToken(auth.currentUser); } catch (e) { return null; }
 };
 
 // ID token do Firebase em cache, pra provar de verdade quem está logada
