@@ -12,6 +12,8 @@ const GIRA_PELE = ['#f5d5bd', '#e0ac82', '#c68a5e', '#8d5a3b', '#5a3825'];
 const GIRA_ROUPA = ['#ffffff', '#dbe9ff', '#ffe3ec', '#fff1bf', '#dff3e1', '#efe3ff'];
 const GIRA_GUIA = ['#ffffff', '#2f6fd6', '#d9343f', '#f2c230', '#2e9b57', '#8a3fb5', '#1a1a1a', '#c8a27a'];
 const GIRA_CAB = ['torco', 'coque', 'curto', 'crespo', 'longo'];
+const GIRA_CABELO = ['#1a1210', '#3b2415', '#6b4423', '#9c7047', '#d9b873', '#eee3c0', '#a84b2a', '#b7b2ab', '#f5f1e8', '#e8a0c4', '#7fb8e8', '#8fcf9a', '#b89ae0', '#d9434f'];
+const GIRA_CABELO_PADRAO = '#2b1d17'; // cor fixa de antes de existir essa opção
 const GIRA_VESTE = ['saia', 'calca'];
 const GIRA_ACOES = ['defumacao', 'polvora', 'sineta', 'atabaque', 'palma', 'cantando', 'vela', 'rezando', 'flores', 'saudando'];
 
@@ -23,7 +25,7 @@ function hashEstavel(s) {
 
 const HEX_COR = /^#[0-9a-fA-F]{6}$/;
 function giraAvatarValido(g) {
-  return !!g && HEX_COR.test(g.pele) && HEX_COR.test(g.roupa) && HEX_COR.test(g.guia)
+  return !!g && HEX_COR.test(g.pele) && HEX_COR.test(g.roupa) && HEX_COR.test(g.guia) && HEX_COR.test(g.cabelo)
     && GIRA_CAB.includes(g.cab) && GIRA_VESTE.includes(g.veste) && GIRA_ACOES.includes(g.acao);
 }
 
@@ -31,11 +33,14 @@ function giraAvatarValido(g) {
 // pra toda perfil ativa já aparecer na roda mesmo antes de personalizar
 function giraAvatarEfetivo(p) {
   if (giraAvatarValido(p.giraAvatar)) return p.giraAvatar;
-  // migração: "girando" saiu da lista de ações (ficava estranho); quem já
-  // tinha escolhido mantém o resto do boneco, só a ação muda pra saudando
-  if (p.giraAvatar && p.giraAvatar.acao === 'girando') {
-    const corrigido = { ...p.giraAvatar, acao: 'saudando' };
-    if (giraAvatarValido(corrigido)) return corrigido;
+  // migrações de boneco salvo antes de alguma mudança nas opções — corrige
+  // só o campo que faltar/ficou inválido, sem perder o resto da personalização
+  if (p.giraAvatar) {
+    const corrigido = { ...p.giraAvatar };
+    let mudou = false;
+    if (corrigido.acao === 'girando') { corrigido.acao = 'saudando'; mudou = true; } // ação removida
+    if (!HEX_COR.test(corrigido.cabelo)) { corrigido.cabelo = GIRA_CABELO_PADRAO; mudou = true; } // campo novo
+    if (mudou && giraAvatarValido(corrigido)) return corrigido;
   }
   const h = hashEstavel(p.email || p.nome || '');
   return {
@@ -43,6 +48,7 @@ function giraAvatarEfetivo(p) {
     roupa: '#ffffff',
     guia: GIRA_GUIA[Math.floor(h / 7) % GIRA_GUIA.length],
     cab: GIRA_CAB[Math.floor(h / 11) % GIRA_CAB.length],
+    cabelo: GIRA_CABELO[Math.floor(h / 19) % GIRA_CABELO.length],
     veste: GIRA_VESTE[Math.floor(h / 13) % GIRA_VESTE.length],
     acao: GIRA_ACOES[Math.floor(h / 17) % GIRA_ACOES.length],
   };
