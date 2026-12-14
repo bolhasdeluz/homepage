@@ -9,7 +9,7 @@ const CORS = {
 // --- Boneco da Nossa Terreirinha (nossa-terreirinha.html) — mesmas opções
 // do editor no cliente; se mudar uma lista aqui, muda lá também ---------
 const GIRA_PELE = ['#f5d5bd', '#e0ac82', '#c68a5e', '#8d5a3b', '#5a3825'];
-const GIRA_ROUPA = ['#ffffff', '#dbe9ff', '#ffe3ec', '#fff1bf', '#dff3e1', '#efe3ff'];
+const GIRA_ROUPA = ['#ffffff', '#dbe9ff', '#ffe3ec', '#fff1bf', '#dff3e1', '#efe3ff', '#ffd9c2', '#c7f2ea', '#e3e3e3', '#ffd0d0', '#c2d6ff', '#cfe8b8', '#f0c9d6', '#f6e3a8'];
 const GIRA_GUIA = ['#ffffff', '#2f6fd6', '#d9343f', '#f2c230', '#2e9b57', '#8a3fb5', '#1a1a1a', '#c8a27a'];
 const GIRA_CAB = ['torco', 'coque', 'curto', 'crespo', 'longo'];
 const GIRA_CABELO = ['#1a1210', '#3b2415', '#6b4423', '#9c7047', '#d9b873', '#eee3c0', '#a84b2a', '#b7b2ab', '#f5f1e8', '#e8a0c4', '#7fb8e8', '#8fcf9a', '#b89ae0', '#d9434f'];
