@@ -35,9 +35,10 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
 .tag svg{width:13px;height:13px;flex:none}
 .tag.me{background:var(--acc);color:#fff}
 .posbadge{position:absolute;left:0;top:0;display:none;align-items:center;gap:5px;will-change:transform;pointer-events:none}
-.posbadge .pgitem{display:inline-flex;align-items:center;gap:2px;padding:1px 6px 1px 4px;border-radius:10px;background:rgba(255,250,242,.92);box-shadow:0 1px 4px rgba(20,10,40,.3)}
-.posbadge svg{width:11px;height:11px;flex:none}
-.posbadge b{font:700 10px Nunito,system-ui,sans-serif}
+.pgitem{display:inline-flex;align-items:center;gap:2px;padding:1px 6px 1px 4px;border-radius:10px;background:rgba(255,250,242,.92);box-shadow:0 1px 4px rgba(20,10,40,.3)}
+.pgitem svg{width:11px;height:11px;flex:none}
+.pgitem b{font:700 10px Nunito,system-ui,sans-serif}
+#info .infoPodio{display:inline-flex;gap:4px;margin-top:3px}
 #bot{position:fixed;left:14px;right:14px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
 #bot>*{pointer-events:auto}
 #chips{display:flex;gap:6px;padding:6px;border-radius:999px;max-width:100%;overflow-x:auto}
@@ -597,7 +598,12 @@ cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.cli
  const h=acertos.find(i=>i.object.userData.bid);const el=$('#info');if(!h){el.classList.remove('on');return}
  const d=all().find(x=>x.id===h.object.userData.bid);if(!d)return;
  const souEu=d.id===window.meuId,jaFocado=focando===d.id;
- el.innerHTML=`${svg(d.giraAvatar.acao)}<span><span class="t"></span><br><small></small></span>`+
+ const itensPosD=[];
+ const dPal=topPalavraPos.get(d.id);if(dPal)itensPosD.push([dPal,'#d99a2b','#b9790a']);
+ const dQuiz=topQuizPos.get(d.id);if(dQuiz)itensPosD.push([dQuiz,'#8a3fb5','#6a2f95']);
+ const dComp=topCompletePos.get(d.id);if(dComp)itensPosD.push([dComp,'#d4607a','#a63a52']);
+ const podioHtml=itensPosD.length?'<br><span class="infoPodio">'+itensPosD.map(([pos,cor,corEscura])=>'<i class="pgitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 9 12 22 4 9z" fill="'+cor+'" stroke="'+corEscura+'" stroke-width="1.4"/></svg><b style="color:'+corEscura+'">'+pos+'º</b></i>').join('')+'</span>':'';
+ el.innerHTML=`${svg(d.giraAvatar.acao)}<span><span class="t"></span><br><small></small>${podioHtml}</span>`+
   `<button class="b" type="button" id="infoVer">${jaFocado?'Ver todos':'Ver de perto'}</button>`+
   (souEu?'<button class="b" type="button" id="infoEd">Editar</button>':'');
  el.querySelector('.t').textContent=primeiroNome(d.nome)||'Sem nome';el.querySelector('small').textContent=AN[d.giraAvatar.acao]||'';
