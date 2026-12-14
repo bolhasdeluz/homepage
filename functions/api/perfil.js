@@ -15,7 +15,7 @@ const GIRA_CAB = ['torco', 'coque', 'curto', 'crespo', 'longo'];
 const GIRA_CABELO = ['#1a1210', '#3b2415', '#6b4423', '#9c7047', '#d9b873', '#eee3c0', '#a84b2a', '#b7b2ab', '#f5f1e8', '#e8a0c4', '#7fb8e8', '#8fcf9a', '#b89ae0', '#d9434f'];
 const GIRA_CABELO_PADRAO = '#2b1d17'; // cor fixa de antes de existir essa opção
 const GIRA_VESTE = ['saia', 'calca'];
-const GIRA_ACOES = ['defumacao', 'polvora', 'sineta', 'atabaque', 'palma', 'cantando', 'vela', 'rezando', 'flores', 'saudando'];
+const GIRA_ACOES = ['defumacao', 'polvora', 'sineta', 'atabaque', 'palma', 'cantando', 'vela', 'rezando', 'flores', 'saudando', 'cabeca'];
 
 function hashEstavel(s) {
   let h = 0;
