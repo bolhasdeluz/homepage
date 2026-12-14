@@ -322,6 +322,19 @@ const quizTokenTag=document.createElement('div');quizTokenTag.className='tag';qu
 quizTokenTag.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17a5.5 5.5 0 0 1 11 0v1h-11z" fill="#e9b949"/><circle cx="12" cy="20" r="1.7" fill="#e9b949"/><rect x="11" y="3" width="2" height="7" rx="1" fill="#8a3fb5"/></svg><span>Verdadeiro ou Falso</span>';
 quizTokenTag.onclick=abrirQuiz;lab.append(quizTokenTag);
 
+// token da Palavra do Dia — mesmo esquema do token acima (borda do
+// terreiro, perto dos vasos, do outro lado), abre palavra.html como pop-up
+const PALAVRA_TOKEN_POS={x:7.4,z:-8.6};
+const palavraToken=new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),new THREE.MeshStandardMaterial({color:'#d99a2b',emissive:'#b9790a',emissiveIntensity:.6,roughness:.25,metalness:.15}));
+palavraToken.position.set(PALAVRA_TOKEN_POS.x,1.15,PALAVRA_TOKEN_POS.z);palavraToken.castShadow=true;palavraToken.userData.palavraToken=true;S.add(palavraToken);
+const palavraTokenHit=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+palavraTokenHit.userData.palavraToken=true;palavraToken.add(palavraTokenHit);
+const palavraTokenGlow=new THREE.PointLight(0xe0b34d,.7,4,2);palavraTokenGlow.position.set(PALAVRA_TOKEN_POS.x,1.15,PALAVRA_TOKEN_POS.z);S.add(palavraTokenGlow);
+cyl(.42,.08,'#5a4a2a',PALAVRA_TOKEN_POS.x,.3,PALAVRA_TOKEN_POS.z,S);
+const palavraTokenTag=document.createElement('div');palavraTokenTag.className='tag';palavraTokenTag.style.cssText='cursor:pointer;pointer-events:auto';
+palavraTokenTag.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c2.5-1.3 5.5-1.3 8 0v13c-2.5-1.3-5.5-1.3-8 0z" fill="#e9b949"/><path d="M20 5.5c-2.5-1.3-5.5-1.3-8 0v13c2.5-1.3 5.5-1.3 8 0z" fill="#d99a2b"/></svg><span>Palavra do Dia</span>';
+palavraTokenTag.onclick=abrirPalavra;lab.append(palavraTokenTag);
+
 // bonecos
 const shMat=new THREE.MeshBasicMaterial({color:'#2a1a20',transparent:true,opacity:.18});
 const ringMat=new THREE.MeshBasicMaterial({color:'#e9b949'});
@@ -468,16 +481,21 @@ function fecharSemSalvar(){
   $('#ed').classList.remove('on');editing=null;backupAntesEditar=null;
 }
 $('#edX').onclick=fecharSemSalvar;
-// pop-up do Verdadeiro ou Falso — abre o quiz de verdade (quiz.html) num
-// iframe, sem sair da Nossa Terreirinha; clicar no token na cena abre isso
-function abrirQuiz(){
-  // manda o nome de quem já tá logada aqui direto pro quiz — sem isso, o
+// pop-up dos jogos (Verdadeiro ou Falso, Palavra do Dia) — abre o jogo de
+// verdade (quiz.html/palavra.html) num iframe, sem sair da Nossa
+// Terreirinha; clicar no token na cena abre isso
+function abrirJogoPopup(src,titulo){
+  // manda o nome de quem já tá logada aqui direto pro jogo — sem isso, o
   // Firebase Auth às vezes não restaura a sessão a tempo dentro do iframe
-  // e o quiz pede pra digitar o nome de novo, mesmo já logada
+  // e o jogo pede pra digitar o nome de novo, mesmo já logada
   const nome=window.meuPerfilCompleto&&window.meuPerfilCompleto.nome;
-  $('#quizFrame').src='/quiz.html'+(nome?'?nome='+encodeURIComponent(nome):'');
+  $('#quizFrame').src=src+(nome?'?nome='+encodeURIComponent(nome):'');
+  $('#quizFrame').title=titulo;
+  $('#quizOverlay').setAttribute('aria-label',titulo);
   $('#quizOverlay').classList.add('on');
 }
+function abrirQuiz(){abrirJogoPopup('/quiz.html','Verdadeiro ou Falso')}
+function abrirPalavra(){abrirJogoPopup('/palavra.html','Palavra do Dia')}
 function fecharQuiz(){$('#quizOverlay').classList.remove('on');$('#quizFrame').src='about:blank'}
 $('#quizX').onclick=fecharQuiz;
 $('#quizOverlay').addEventListener('click',e=>{if(e.target.id==='quizOverlay')fecharQuiz()});
@@ -538,6 +556,7 @@ cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
 cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,C);
  const acertos=ray.intersectObjects(S.children,true);
  if(acertos.find(i=>i.object.userData.quizToken)){abrirQuiz();return}
+ if(acertos.find(i=>i.object.userData.palavraToken)){abrirPalavra();return}
  const h=acertos.find(i=>i.object.userData.bid);const el=$('#info');if(!h){el.classList.remove('on');return}
  const d=all().find(x=>x.id===h.object.userData.bid);if(!d)return;
  const souEu=d.id===window.meuId,jaFocado=focando===d.id;
@@ -592,6 +611,10 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  v.copy(quizToken.position);v.y+=.55;v.project(C);
  quizTokenTag.style.display=v.z<1?'flex':'none';
  quizTokenTag.style.transform=`translate(${(v.x+1)/2*innerWidth}px,${(1-v.y)/2*innerHeight}px) translate(-50%,-100%)`;
+ palavraToken.rotation.y=RM?0:T*.6;palavraToken.position.y=1.15+(RM?0:.06*Math.sin(T*1.8+1));palavraTokenGlow.intensity=.6+(RM?0:.15*Math.sin(T*3+1));
+ v.copy(palavraToken.position);v.y+=.55;v.project(C);
+ palavraTokenTag.style.display=v.z<1?'flex':'none';
+ palavraTokenTag.style.transform=`translate(${(v.x+1)/2*innerWidth}px,${(1-v.y)/2*innerHeight}px) translate(-50%,-100%)`;
  const meuB=BS.get(window.meuId);
  if(meuB){meuGlow.visible=true;meuGlow2.visible=true;
   meuGlow.position.x=meuGlow2.position.x=meuB.root.position.x;meuGlow.position.z=meuGlow2.position.z=meuB.root.position.z;
