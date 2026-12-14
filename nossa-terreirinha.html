@@ -303,13 +303,15 @@ function atualizarFileira(st,centro,R,n){
  st.n=n;st.R=R;
 }
 
-// token do Verdadeiro ou Falso — flutua no centro vazio da roda; clicar nele
-// abre o quiz de verdade (quiz.html) como pop-up, sem sair da página (ver
-// abrirQuiz e o tratamento de userData.quizToken no clique do canvas)
+// token do Verdadeiro ou Falso — flutua na borda do terreiro, perto dos
+// vasos de decoração (não no meio da roda); clicar nele abre o quiz de
+// verdade (quiz.html) como pop-up, sem sair da página (ver abrirQuiz e o
+// tratamento de userData.quizToken no clique do canvas)
+const QUIZ_TOKEN_POS={x:-7.4,z:-8.6};
 const quizToken=new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),new THREE.MeshStandardMaterial({color:'#8a3fb5',emissive:'#6a2f95',emissiveIntensity:.6,roughness:.25,metalness:.15}));
-quizToken.position.set(0,1.15,0);quizToken.castShadow=true;quizToken.userData.quizToken=true;S.add(quizToken);
-const quizTokenGlow=new THREE.PointLight(0xaa66e0,.7,4,2);quizTokenGlow.position.set(0,1.15,0);S.add(quizTokenGlow);
-cyl(.42,.08,'#5a3a70',0,.3,0,S);
+quizToken.position.set(QUIZ_TOKEN_POS.x,1.15,QUIZ_TOKEN_POS.z);quizToken.castShadow=true;quizToken.userData.quizToken=true;S.add(quizToken);
+const quizTokenGlow=new THREE.PointLight(0xaa66e0,.7,4,2);quizTokenGlow.position.set(QUIZ_TOKEN_POS.x,1.15,QUIZ_TOKEN_POS.z);S.add(quizTokenGlow);
+cyl(.42,.08,'#5a3a70',QUIZ_TOKEN_POS.x,.3,QUIZ_TOKEN_POS.z,S);
 const quizTokenTag=document.createElement('div');quizTokenTag.className='tag';quizTokenTag.style.cssText='cursor:pointer;pointer-events:auto';
 quizTokenTag.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17a5.5 5.5 0 0 1 11 0v1h-11z" fill="#e9b949"/><circle cx="12" cy="20" r="1.7" fill="#e9b949"/><rect x="11" y="3" width="2" height="7" rx="1" fill="#8a3fb5"/></svg><span>Verdadeiro ou Falso</span>';
 quizTokenTag.onclick=abrirQuiz;lab.append(quizTokenTag);
