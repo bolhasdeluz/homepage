@@ -210,7 +210,10 @@ const cyl=(r,h,c,x,y,z,p)=>{const m=mk(G.cyl,c,x,y,z,p);m.scale.set(r,h,r);retur
 // terreiro
 const floor=new THREE.Mesh(new THREE.CylinderGeometry(13,13.4,.8,72),M('#cdb08e'));floor.position.y=-.4;floor.receiveShadow=true;S.add(floor);
 const edge=new THREE.Mesh(new THREE.CylinderGeometry(13.5,13.9,.5,72),M('#b98f6a'));edge.position.y=-.75;S.add(edge);
-const chalk=new THREE.Mesh(new THREE.RingGeometry(1,1.06,96),new THREE.MeshBasicMaterial({color:'#fffaf0',transparent:true,opacity:.75}));chalk.rotation.x=-Math.PI/2;chalk.position.y=.012;S.add(chalk);
+// marcação no chão só do lado aberto do semicírculo (oposto à Cambonagem) —
+// ver ANG_FUNDO/ANG_FRENTE em sync(): com rotation.x=-PI/2, thetaStart=PI/2
+// e thetaLength=PI cobre exatamente o arco sul→oeste→norte (o lado da roda)
+const chalk=new THREE.Mesh(new THREE.RingGeometry(1,1.06,96,1,Math.PI/2,Math.PI),new THREE.MeshBasicMaterial({color:'#fffaf0',transparent:true,opacity:.75}));chalk.rotation.x=-Math.PI/2;chalk.position.y=.012;S.add(chalk);
 const cloth=new THREE.Mesh(new THREE.CircleGeometry(1.5,40),M('#fffaf2'));cloth.rotation.x=-Math.PI/2;cloth.position.y=.015;cloth.receiveShadow=true;S.add(cloth);
 // brilho no chão embaixo do próprio boneco de quem está logada — pra se achar
 // no meio da roda. Acompanha a posição em tempo real (muda se ela entrar na
@@ -240,21 +243,33 @@ const MESA_POS={x:9,z:0};
  [[-.9,.28],[.9,.32]].forEach(([x,z])=>{cyl(.05,.3,'#fbf6ec',x,1.11,z,g);const f=mk(G.cone,flameMat,x,1.28,z,g);f.scale.set(.04,.11,.04);f.castShadow=false});
 }
 
-// cadeiras da assistência — recriadas sempre que a quantidade muda (ver
-// atualizarCadeiras, chamada por sync())
-const CADEIRAS_X=-9;
-let cadeiras=[];
-function criarCadeira(x,z){
- const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.PI/2;S.add(g);
+// cadeiras da assistência — duas fileiras (esquerda/direita), do lado
+// oposto à Cambonagem, num arco que acompanha a roda. Recriadas sempre que
+// a quantidade ou o raio mudam (ver atualizarFileira, chamada por sync()).
+// Ângulos levemente fora dos cardeais (0/π) pra não cair em cima de um vaso
+// da decoração, que ficam espaçados em múltiplos de 18°
+const ANG_ESQ=.157, ANG_DIR=Math.PI-.157;
+const EXTRA_CADEIRAS_VAZIAS=2; // sempre sobra alguma cadeira vazia, de propósito
+function criarCadeira(ang,R){
+ const x=Math.sin(ang)*R,z=Math.cos(ang)*R;
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ang+Math.PI;S.add(g);
  mk(new THREE.BoxGeometry(.55,.08,.55),'#6b4530',0,.42,0,g);
  mk(new THREE.BoxGeometry(.55,.6,.08),'#6b4530',0,.72,-.24,g);
  [[-.22,-.22],[.22,-.22],[-.22,.22],[.22,.22]].forEach(([lx,lz])=>cyl(.04,.42,'#4a3020',lx,.21,lz,g));
  return g;
 }
-function atualizarCadeiras(n){
- if(cadeiras.length===n)return;
- cadeiras.forEach(g=>S.remove(g));cadeiras=[];
- for(let i=0;i<n;i++)cadeiras.push(criarCadeira(CADEIRAS_X,(i-(n-1)/2)*1.1));
+function anguloFileira(centro,R,n,i){
+ if(n<=1)return centro;
+ const passo=Math.min(.22,1.3/R),total=(n-1)*passo;
+ return centro-total/2+i*passo;
+}
+const filEsq={n:-1,R:0,cadeiras:[]},filDir={n:-1,R:0,cadeiras:[]};
+function atualizarFileira(st,centro,R,n){
+ if(st.n===n&&Math.abs(st.R-R)<.05)return;
+ st.cadeiras.forEach(g=>S.remove(g));
+ st.cadeiras=[];
+ for(let i=0;i<n;i++)st.cadeiras.push(criarCadeira(anguloFileira(centro,R,n,i),R));
+ st.n=n;st.R=R;
 }
 
 // bonecos
@@ -322,32 +337,39 @@ function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
  for(const[id,b]of BS)if(!ids.has(id)){S.remove(b.root);BS.delete(id);b.tag.remove()}
  list.forEach(d=>{let b=BS.get(d.id);const g=d.giraAvatar;const sig=[g.pele,g.roupa,g.guia,g.cab,g.acao,g.veste].join();if(b&&b.sig!==sig){S.remove(b.root);b.tag.remove();BS.delete(d.id);b=null}
   if(!b){b=build(d);b.sig=sig;b.tag=document.createElement('div');b.tag.className='tag'+(d.id===window.meuId?' me':'');lab.append(b.tag);BS.set(d.id,b)}b.d=d});
- // corrente dança na roda; cambona fica de pé do lado da mesa de apoio;
- // assistência fica sentada nas cadeiras — nenhuma das duas entra na conta
- // do raio da roda (ver papelNaGira, calculado no servidor/calcularPapel).
- // quem escolheu tocar atabaque também sai da roda — toca de fora, não dança
+ // corrente dança num semicírculo, de costas pra Cambonagem (que fica no
+ // fundo, do lado da mesa de apoio — ver ANG_FUNDO/arco abaixo); assistência
+ // fica sentada nas cadeiras, dividida em duas fileiras, direita e esquerda,
+ // do lado aberto do semicírculo. Nenhuma das duas entra na conta do raio
+ // da roda (ver papelNaGira, calculado no servidor/calcularPapel). Quem
+ // escolheu tocar atabaque também sai da roda — toca de fora, não dança
  const corrente=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao!=='atabaque');
  const cambonas=list.filter(d=>d.papel==='cambona'&&d.subPapel!=='ogaygua');
  const ogayguas=list.filter(d=>d.papel==='cambona'&&d.subPapel==='ogaygua');
  const assistencia=list.filter(d=>d.papel==='assistencia');
  const atabaqueiros=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao==='atabaque');
- const n=corrente.length,Rr=Math.max(3.4,n*1.75/TAU);chalk.scale.set(Rr+1.1,Rr+1.1,1);
- corrente.forEach((d,i)=>{const b=BS.get(d.id),th=i/n*TAU;b.tx=Math.sin(th)*Rr;b.tz=Math.cos(th)*Rr;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
+ const ANG_FUNDO=Math.PI/2,ANG_FRENTE=ANG_FUNDO+Math.PI; // cambonagem fica no fundo (leste); roda abre pro lado oposto
+ const n=corrente.length,Rr=Math.max(3.4,n*1.75/Math.PI);chalk.scale.set(Rr+1.1,Rr+1.1,1);
+ corrente.forEach((d,i)=>{const b=BS.get(d.id),th=n===1?ANG_FRENTE:ANG_FUNDO+Math.PI/2+i/(n-1)*Math.PI;b.tx=Math.sin(th)*Rr;b.tz=Math.cos(th)*Rr;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  // cambonagem fica num semicírculo acompanhando a roda principal, do lado
  // da mesa de apoio: cambona na fileira da frente (mais perto da roda),
  // ogaygua numa segunda fileira atrás — nunca em linha reta, pra não
  // amontoar quando tem muita gente cambonando
  const arco=(grupo,R)=>{const m=grupo.length;if(!m)return;const spread=Math.min(Math.PI*.46,.3+m*.13);
-  grupo.forEach((d,i)=>{const b=BS.get(d.id),th=m===1?Math.PI/2:(Math.PI/2-spread)+i/(m-1)*(2*spread);
+  grupo.forEach((d,i)=>{const b=BS.get(d.id),th=m===1?ANG_FUNDO:(ANG_FUNDO-spread)+i/(m-1)*(2*spread);
    b.tx=Math.sin(th)*R;b.tz=Math.cos(th)*R;b.ty=th+Math.PI;
    if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}})};
  arco(cambonas,Math.max(MESA_POS.x-1.3,Rr+1.8));
  arco(ogayguas,Math.max(MESA_POS.x+1.1,Rr+3.1));
- atualizarCadeiras(assistencia.length);
- assistencia.forEach((d,i)=>{const b=BS.get(d.id);b.tx=CADEIRAS_X+.6;b.tz=(i-(assistencia.length-1)/2)*1.1;b.ty=Math.PI/2;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
+ const assistEsq=assistencia.filter((d,i)=>i%2===0),assistDir=assistencia.filter((d,i)=>i%2===1);
+ const RASSIST=Rr+4.6,nEsq=assistEsq.length+EXTRA_CADEIRAS_VAZIAS,nDir=assistDir.length+EXTRA_CADEIRAS_VAZIAS;
+ atualizarFileira(filEsq,ANG_ESQ,RASSIST,nEsq);
+ atualizarFileira(filDir,ANG_DIR,RASSIST,nDir);
+ assistEsq.forEach((d,i)=>{const b=BS.get(d.id),th=anguloFileira(ANG_ESQ,RASSIST,nEsq,i);b.tx=Math.sin(th)*RASSIST;b.tz=Math.cos(th)*RASSIST;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
+ assistDir.forEach((d,i)=>{const b=BS.get(d.id),th=anguloFileira(ANG_DIR,RASSIST,nDir,i);b.tx=Math.sin(th)*RASSIST;b.tz=Math.cos(th)*RASSIST;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  const atZ=-(Rr+2.3);
  atabaqueiros.forEach((d,i)=>{const b=BS.get(d.id);b.tx=(i-(atabaqueiros.length-1)/2)*1.3;b.tz=atZ;b.ty=0;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
- rad=Math.max(Rr,11);renderChips();for(const b of BS.values())b._t=''}
+ rad=Math.max(RASSIST,11);renderChips();for(const b of BS.values())b._t=''}
 let rad=4;
 
 function renderChips(){const list=all();const cnt={};list.forEach(d=>cnt[d.giraAvatar.acao]=(cnt[d.giraAvatar.acao]||0)+1);
