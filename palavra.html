@@ -388,6 +388,7 @@ const provider = new GoogleAuthProvider();
 
 let currentUser = null;
 const ADMIN_EMAILS = ['annagomes.bdl@gmail.com'];
+const QZ_NOME_FORCADO = (new URLSearchParams(location.search).get('nome') || '').trim();
 
 // ══════════════════════════════════════════════════════════════
 // PALAVRAS DO DIA (40 palavras no total)
@@ -1627,8 +1628,14 @@ onAuthStateChanged(auth, (user) => {
     avatarEl.style.display = 'none';
     loginBtn.style.display = 'inline-block';
     logoutBtn.style.display = 'none';
-    inpNome.style.display = 'block';
-    saudacao.style.display = 'none';
+    if (QZ_NOME_FORCADO) {
+      inpNome.style.display = 'none';
+      saudacaoNome.textContent = QZ_NOME_FORCADO;
+      saudacao.style.display = 'block';
+    } else {
+      inpNome.style.display = 'block';
+      saudacao.style.display = 'none';
+    }
   }
   
   const isAdmin = !!(user && ADMIN_EMAILS.includes(user.email));
@@ -1800,7 +1807,7 @@ document.getElementById('qz-btn-proximo').addEventListener('click', () => {
 
 // ── INICIAR JOGO ──
 async function iniciarJogo(indiceDia) {
-  nomeJogador = currentUser ? (currentUser.displayName || currentUser.email) : document.getElementById('qz-inp-nome').value.trim();
+  nomeJogador = currentUser ? (currentUser.displayName || currentUser.email) : (QZ_NOME_FORCADO || document.getElementById('qz-inp-nome').value.trim());
   if (!nomeJogador) { document.getElementById('qz-inp-nome').focus(); return; }
 
   sincronizarPendentes();
