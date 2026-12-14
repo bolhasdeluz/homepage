@@ -202,9 +202,14 @@ const S=new THREE.Scene();
 const C=new THREE.PerspectiveCamera(34,1,.5,300);
 let ctl=null;
 if(THREE.OrbitControls){ctl=new THREE.OrbitControls(C,cv);ctl.enableDamping=true;ctl.maxPolarAngle=1.32;ctl.minPolarAngle=.35;ctl.minDistance=2.5;ctl.maxDistance=60;ctl.enablePan=true;ctl.screenSpacePanning=true;ctl.autoRotateSpeed=.35;ctl.autoRotate=false;ctl.target.set(0,.9,0);
- // arrastar pra girar/mover a câmera pausa o giro automático — senão os
- // dois ficam brigando (o giro automático continua rodando por cima do
- // que a pessoa está tentando arrastar)
+ // um dedo (ou botão esquerdo do mouse) arrasta de lado — "arrastar" de
+ // verdade, não girar; dois dedos (ou botão direito) é que giram a câmera.
+ // Por padrão o OrbitControls faz o oposto (um dedo gira), que é o que
+ // tava brigando com o pedido de "mover a câmera de lado"
+ ctl.touches.ONE=THREE.TOUCH.PAN;ctl.touches.TWO=THREE.TOUCH.DOLLY_ROTATE;
+ ctl.mouseButtons.LEFT=THREE.MOUSE.PAN;ctl.mouseButtons.RIGHT=THREE.MOUSE.ROTATE;
+ // arrastar com giro automático ligado pausa ele — senão os dois ficam
+ // brigando (o giro automático continua rodando por cima do arrasto)
  ctl.addEventListener('start',()=>{if(ctl.autoRotate)setGirar(false)})}
 S.add(new THREE.HemisphereLight(0xfff1dd,0x5a4060,.55));
 const key=new THREE.DirectionalLight(0xffe2b8,.75);key.position.set(10,22,14);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-16,right:16,top:16,bottom:-16,far:60});key.shadow.bias=-.0006;S.add(key);
