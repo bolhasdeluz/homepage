@@ -88,7 +88,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
    <h1>Nossa Terreirinha</h1>
    <p>Cada boneco é alguém da nossa casa ✦</p>
  </div>
- <div class="tg"><button class="b" id="tNames" aria-pressed="true">Nomes</button><button class="b" id="tRot" aria-pressed="false">Girar câmera</button></div>
+ <div class="tg"><button class="b" id="tNames" aria-pressed="true">Ocultar nomes</button><button class="b" id="tRot" aria-pressed="false">Girar câmera</button></div>
 </div>
 
 <div class="pn" id="info" role="status"></div>
@@ -106,6 +106,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
  <h3>Roupa</h3><div class="seg" id="fVeste" style="margin-bottom:10px"></div><div class="sw" id="fRoupa"></div>
  <h3>Guia</h3><div class="sw" id="fGuia"></div>
  <h3>Cabeça</h3><div class="seg" id="fCab"></div>
+ <h3>Cor do cabelo</h3><div class="sw" id="fCabelo"></div>
  <div class="row"><button class="b pri" id="edOk" type="button">Pronto</button></div>
  <p class="note" id="edStatus">Fica salvo no seu perfil — todo mundo vê igual.</p>
 </section>
@@ -148,6 +149,7 @@ const ROUPA=[['#ffffff','Branco'],['#dbe9ff','Azul claro'],['#ffe3ec','Rosa clar
 const GUIA=[['#ffffff','Branca'],['#2f6fd6','Azul'],['#d9343f','Vermelha'],['#f2c230','Amarela'],['#2e9b57','Verde'],['#8a3fb5','Roxa'],['#1a1a1a','Preta'],['#c8a27a','Palha']];
 const VESTE=[['saia','Saia'],['calca','Calça']];
 const CAB=[['torco','Torço'],['coque','Coque'],['curto','Cabelo curto'],['crespo','Crespo'],['longo','Cabelo longo']];
+const CABELO=[['#1a1210','Preto'],['#3b2415','Castanho escuro'],['#6b4423','Castanho'],['#9c7047','Castanho claro'],['#d9b873','Loiro'],['#eee3c0','Loiro platinado'],['#a84b2a','Ruivo'],['#b7b2ab','Grisalho'],['#f5f1e8','Branco'],['#e8a0c4','Rosa'],['#7fb8e8','Azul'],['#8fcf9a','Verde'],['#b89ae0','Roxo'],['#d9434f','Vermelho vivo']];
 
 // ── DADOS DE VERDADE (sem localStorage, sem gente de exemplo) ──
 // "real" vem de /api/perfil?gira=1 (público: só nome + aparência do
@@ -210,6 +212,11 @@ const floor=new THREE.Mesh(new THREE.CylinderGeometry(13,13.4,.8,72),M('#cdb08e'
 const edge=new THREE.Mesh(new THREE.CylinderGeometry(13.5,13.9,.5,72),M('#b98f6a'));edge.position.y=-.75;S.add(edge);
 const chalk=new THREE.Mesh(new THREE.RingGeometry(1,1.06,96),new THREE.MeshBasicMaterial({color:'#fffaf0',transparent:true,opacity:.75}));chalk.rotation.x=-Math.PI/2;chalk.position.y=.012;S.add(chalk);
 const cloth=new THREE.Mesh(new THREE.CircleGeometry(1.5,40),M('#fffaf2'));cloth.rotation.x=-Math.PI/2;cloth.position.y=.015;cloth.receiveShadow=true;S.add(cloth);
+// brilho no chão embaixo do próprio boneco de quem está logada — pra se achar
+// no meio da roda. Acompanha a posição em tempo real (muda se ela entrar na
+// roda, na cambonagem, na assistência etc.)
+const meuGlowMat=new THREE.MeshBasicMaterial({color:'#ffd76b',transparent:true,opacity:.6,depthWrite:false});
+const meuGlow=new THREE.Mesh(new THREE.RingGeometry(.7,1.15,48),meuGlowMat);meuGlow.rotation.x=-Math.PI/2;meuGlow.position.y=.017;meuGlow.visible=false;S.add(meuGlow);
 const cen=new THREE.Group();S.add(cen);
 {const v=sph(.42,'#b8673f',0,.42,0,cen);v.scale.set(.42,.46,.42);cyl(.16,.35,'#b8673f',0,.95,0,cen);
  for(let i=0;i<7;i++){const a=i/7*TAU,s=mk(G.cyl,'#3f8a4c',Math.cos(a)*.1,1.35,Math.sin(a)*.1,cen);s.scale.set(.025,.8,.025);s.rotation.set(Math.sin(a)*.3,0,Math.cos(a)*.3);sph(.13,i%2?'#ffffff':'#fff5d6',Math.cos(a)*.32,1.78,Math.sin(a)*.32,cen)}
@@ -269,14 +276,14 @@ function build(d){const root=new THREE.Group(),spin=new THREE.Group(),body=new T
  sph(.075,'#e07f6e',-.26,1.92,.35,body);sph(.075,'#e07f6e',.26,1.92,.35,body);
  const mouth=sph(.065,'#6a2a22',0,1.86,.42,body);mouth.scale.set(.07,.025,.04);
  if(g.cab==='torco'){const t=mk(new THREE.SphereGeometry(.47,22,12,0,TAU,0,Math.PI*.5),g.roupa,0,2.02,-.02,body);t.rotation.x=-.25;sph(.14,g.roupa,-.1,2.47,.12,body);sph(.14,g.roupa,.1,2.47,.12,body)}
- else if(g.cab==='coque'){const t=mk(new THREE.SphereGeometry(.455,22,12,0,TAU,0,Math.PI*.48),HAIR,0,2.0,-.03,body);t.rotation.x=-.3;sph(.2,HAIR,0,2.36,-.3,body)}
- else if(g.cab==='curto'){const t=mk(new THREE.SphereGeometry(.46,22,12,0,TAU,0,Math.PI*.42),HAIR,0,2.0,-.02,body);t.rotation.x=-.2}
- else if(g.cab==='longo'){const t=mk(new THREE.SphereGeometry(.47,22,12,0,TAU,0,Math.PI*.46),HAIR,0,2.01,-.02,body);t.rotation.x=-.25;mk(new THREE.CylinderGeometry(.34,.14,1.3,16),HAIR,0,1.55,-.22,body);
+ else if(g.cab==='coque'){const t=mk(new THREE.SphereGeometry(.455,22,12,0,TAU,0,Math.PI*.48),g.cabelo,0,2.0,-.03,body);t.rotation.x=-.3;sph(.2,g.cabelo,0,2.36,-.3,body)}
+ else if(g.cab==='curto'){const t=mk(new THREE.SphereGeometry(.46,22,12,0,TAU,0,Math.PI*.42),g.cabelo,0,2.0,-.02,body);t.rotation.x=-.2}
+ else if(g.cab==='longo'){const t=mk(new THREE.SphereGeometry(.47,22,12,0,TAU,0,Math.PI*.46),g.cabelo,0,2.01,-.02,body);t.rotation.x=-.25;mk(new THREE.CylinderGeometry(.34,.14,1.3,16),g.cabelo,0,1.55,-.22,body);
   // mechas dos dois lados, mais largas que a cabeça — sem isso o cabelo só
   // aparecia visto de trás (a mecha de trás fica escondida atrás da cabeça
   // quando o boneco está de frente pra câmera)
-  [-1,1].forEach(s=>mk(new THREE.CylinderGeometry(.1,.06,1.1,10),HAIR,s*.46,1.55,.06,body))}
- else{sph(.54,HAIR,0,2.18,-.24,body)}
+  [-1,1].forEach(s=>mk(new THREE.CylinderGeometry(.1,.06,1.1,10),g.cabelo,s*.46,1.55,.06,body))}
+ else{sph(.54,g.cabelo,0,2.18,-.24,body)}
  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.42,1.42,0);body.add(p);const a=mk(G.cyl,g.roupa,0,-.28,0,p);a.scale.set(.1,.56,.1);const h=new THREE.Group();h.position.y=-.6;p.add(h);sph(.11,g.pele,0,0,0,h);return{p,h}});
  // assistência fica sentada de verdade: encolhe um pouco e desce pra
  // altura do assento da cadeira, em vez de só ficar de pé do lado dela
@@ -348,14 +355,14 @@ $('#chips').onclick=e=>{const c=e.target.closest('[data-k]');if(!c)return;filt=f
 
 // editor
 const swatch=(el,arr,field)=>{el.innerHTML=arr.map(([c,l])=>`<button type="button" style="--c:${c}" data-v="${c}" aria-label="${l}" title="${l}"></button>`).join('');el.onclick=e=>{const t=e.target.closest('[data-v]');if(t&&editing){editing.giraAvatar[field]=t.dataset.v;changed()}}};
-swatch($('#fPele'),PELE,'pele');swatch($('#fRoupa'),ROUPA,'roupa');swatch($('#fGuia'),GUIA,'guia');
+swatch($('#fPele'),PELE,'pele');swatch($('#fRoupa'),ROUPA,'roupa');swatch($('#fGuia'),GUIA,'guia');swatch($('#fCabelo'),CABELO,'cabelo');
 $('#fCab').innerHTML=CAB.map(([k,l])=>`<button type="button" data-v="${k}">${l}</button>`).join('');
 $('#fVeste').innerHTML=VESTE.map(([k,l])=>`<button type="button" data-v="${k}">${l}</button>`).join('');
 $('#fVeste').onclick=e=>{const t=e.target.closest('[data-v]');if(t&&editing){editing.giraAvatar.veste=t.dataset.v;changed()}};
 $('#fCab').onclick=e=>{const t=e.target.closest('[data-v]');if(t&&editing){editing.giraAvatar.cab=t.dataset.v;changed()}};
 $('#fAcao').innerHTML=ACOES.map(([k,l])=>`<button type="button" data-v="${k}">${svg(k)}<span>${l}</span></button>`).join('');
 $('#fAcao').onclick=e=>{const t=e.target.closest('[data-v]');if(t&&editing){editing.giraAvatar.acao=t.dataset.v;changed()}};
-function marks(){const d=editing;if(!d)return;const g=d.giraAvatar;for(const[id,f]of[['fPele','pele'],['fRoupa','roupa'],['fGuia','guia'],['fCab','cab'],['fVeste','veste'],['fAcao','acao']])document.querySelectorAll('#'+id+' [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===g[f]))}
+function marks(){const d=editing;if(!d)return;const g=d.giraAvatar;for(const[id,f]of[['fPele','pele'],['fRoupa','roupa'],['fGuia','guia'],['fCab','cab'],['fCabelo','cabelo'],['fVeste','veste'],['fAcao','acao']])document.querySelectorAll('#'+id+' [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===g[f]))}
 function changed(){sync();marks()}
 window._giraAbrirEditor=function(entrada){
   editing=entrada;
@@ -414,7 +421,7 @@ function setTop(){document.documentElement.style.setProperty('--topH',$('#top').
 function fit(){const a=innerWidth/innerHeight,d=(rad+5)*(a<.8?3.7:a<1.2?2.9:2.35);const dir=C.position.clone().sub(ctl?ctl.target:new THREE.Vector3(0,.9,0));if(dir.lengthSq()<1)dir.set(0,1.05,1);dir.setLength(d);C.position.copy((ctl?ctl.target:new THREE.Vector3(0,.9,0)).clone().add(dir));if(!ctl)C.lookAt(0,.9,0)}
 function size(){R.setSize(innerWidth,innerHeight,false);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();setTop()}
 const ro=new ResizeObserver(()=>{size();fit()});ro.observe(document.body);
-$('#tNames').onclick=e=>{showNames=!showNames;e.currentTarget.setAttribute('aria-pressed',showNames)};
+$('#tNames').onclick=e=>{showNames=!showNames;e.currentTarget.setAttribute('aria-pressed',showNames);e.currentTarget.textContent=showNames?'Ocultar nomes':'Mostrar nomes'};
 $('#tRot').onclick=e=>{if(!ctl)return;ctl.autoRotate=!ctl.autoRotate;e.currentTarget.setAttribute('aria-pressed',ctl.autoRotate)};
 let showNames=true;
 window._giraSync=sync;
@@ -441,6 +448,9 @@ function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;
  for(const f of flames)f.scale.y=.17+(RM?0:.03*Math.sin(T*11+f.id));
  glow.intensity=.48+(RM?0:.08*Math.sin(T*7));
+ const meuB=BS.get(window.meuId);
+ if(meuB){meuGlow.visible=true;meuGlow.position.x=meuB.root.position.x;meuGlow.position.z=meuB.root.position.z;meuGlowMat.opacity=.42+(RM?0:.22*Math.sin(T*3));meuGlow.rotation.z=RM?0:T*.15}
+ else meuGlow.visible=false;
  for(const b of BS.values()){const r=b.root;r.position.x+=(b.tx-r.position.x)*.08;r.position.z+=(b.tz-r.position.z)*.08;r.rotation.y+=((b.ty-r.rotation.y+Math.PI*3)%TAU-Math.PI)*.08;
   const t=RM?b.ph:T+b.ph;pose(b,t,RM?0:dt);
   if(!RM&&T>b.nextFx){const a=b.d.giraAvatar.acao;
@@ -505,7 +515,7 @@ const auth = getAuth(app);
 // mesmas opções do editor, só pra montar um boneco padrão local enquanto o
 // perfil de verdade ainda não carregou (evita um "pulo" visual)
 window._giraPadraoLocal = function () {
-  return { pele: '#e0ac82', roupa: '#ffffff', guia: '#ffffff', cab: 'torco', veste: 'saia', acao: 'palma' };
+  return { pele: '#e0ac82', roupa: '#ffffff', guia: '#ffffff', cab: 'torco', cabelo: '#2b1d17', veste: 'saia', acao: 'palma' };
 };
 
 window.loginGoogle = async function () {
