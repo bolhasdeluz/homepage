@@ -144,11 +144,12 @@ const IC={
  rezando:'<path d="M11.4 4c-1 4-3 7-3 11l3 5zM12.6 4c1 4 3 7 3 11l-3 5z" fill="#e0ac82"/>',
  flores:'<path d="M12 12v9" stroke="#2e9b57" stroke-width="2"/><g fill="#fff" stroke="#d8cfbf"><circle cx="12" cy="4.6" r="2.4"/><circle cx="15.4" cy="8" r="2.4"/><circle cx="12" cy="11.4" r="2.4"/><circle cx="8.6" cy="8" r="2.4"/></g><circle cx="12" cy="8" r="2" fill="#f2c230"/>',
  saudando:'<circle cx="8" cy="8" r="3" fill="#c68a5e"/><path d="M10.5 10.5c3.5.8 6.5 3 7.5 6l-2 4h-5.5z" fill="#fff" stroke="#d8cfbf"/>',
+ cabeca:'<circle cx="7" cy="7.5" r="2.4" fill="#e0ac82"/><path d="M8.5 9c3 1.3 5.5 4.5 5.5 8.5" stroke="#8a5a3c" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M3 19h14" stroke="#bdb3a3" stroke-width="1.6" stroke-linecap="round"/>',
  sentado:'<rect x="5" y="16" width="2" height="5" fill="#6b4530"/><rect x="17" y="16" width="2" height="5" fill="#6b4530"/><rect x="6" y="14" width="12" height="2" rx="1" fill="#8a5a3c"/><rect x="6" y="5" width="12" height="9" rx="2" fill="#c68a5e"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]||''}</svg>`;
 // essas são só as ações que a própria pessoa escolhe (editor) — quem fica
 // na mesa (cambona) ou sentada (assistência) não escolhe, ver calcularPapel
-const ACOES=[['defumacao','Defumando'],['polvora','Preparando ponto de pólvora'],['sineta','Batendo sineta'],['atabaque','Tocando atabaque'],['palma','Batendo palma'],['cantando','Cantando'],['vela','Acendendo vela'],['rezando','Rezando'],['flores','Levando flores'],['saudando','Saudando']];
+const ACOES=[['defumacao','Defumando'],['polvora','Preparando ponto de pólvora'],['sineta','Batendo sineta'],['atabaque','Tocando atabaque'],['palma','Batendo palma'],['cantando','Cantando'],['vela','Acendendo vela'],['rezando','Rezando'],['flores','Levando flores'],['saudando','Saudando'],['cabeca','Batendo cabeça']];
 const AN=Object.fromEntries(ACOES);
 AN.sentado='Na assistência';
 const PELE=[['#f5d5bd','Clara'],['#e0ac82','Média clara'],['#c68a5e','Média'],['#8d5a3b','Morena'],['#5a3825','Escura']];
@@ -361,12 +362,14 @@ function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
  // fileiras, direita e esquerda, nas pontas do semicírculo. Nenhuma das
  // duas entra na conta do raio da roda (ver papelNaGira, calculado no
  // servidor/calcularPapel). Quem escolheu tocar atabaque também sai da
- // roda — toca de fora, não dança
- const corrente=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao!=='atabaque');
+ // roda — toca de fora, não dança. Quem escolheu bater cabeça vai pra
+ // frente do altar, também fora da roda
+ const corrente=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao!=='atabaque'&&d.giraAvatar.acao!=='cabeca');
  const cambonas=list.filter(d=>d.papel==='cambona'&&d.subPapel!=='ogaygua');
  const ogayguas=list.filter(d=>d.papel==='cambona'&&d.subPapel==='ogaygua');
  const assistencia=list.filter(d=>d.papel==='assistencia');
  const atabaqueiros=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao==='atabaque');
+ const baterCabeca=list.filter(d=>d.papel!=='cambona'&&d.papel!=='assistencia'&&d.giraAvatar.acao==='cabeca');
  const ANG_FUNDO=Math.PI/2; // cambonagem fica no fundo (leste); roda dança do mesmo lado, mais perto do centro
  const n=corrente.length,Rr=Math.max(3.4,n*1.75/Math.PI);chalk.scale.set(Rr+1.1,Rr+1.1,1);
  corrente.forEach((d,i)=>{const b=BS.get(d.id),th=n===1?ANG_FUNDO:ANG_FUNDO-Math.PI/2+i/(n-1)*Math.PI;b.tx=Math.sin(th)*Rr;b.tz=Math.cos(th)*Rr;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
@@ -388,6 +391,9 @@ function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
  assistDir.forEach((d,i)=>{const b=BS.get(d.id),th=anguloFileira(ANG_DIR,RASSIST,nDir,i);b.tx=Math.sin(th)*RASSIST;b.tz=Math.cos(th)*RASSIST;b.ty=th+Math.PI;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  const atZ=-(Rr+2.3);
  atabaqueiros.forEach((d,i)=>{const b=BS.get(d.id);b.tx=(i-(atabaqueiros.length-1)/2)*1.3;b.tz=atZ;b.ty=0;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
+ // quem escolhe "Batendo cabeça" vai pra frente do altar, de frente pra
+ // ele — não entra na roda nem fica perto da Cambonagem
+ baterCabeca.forEach((d,i)=>{const b=BS.get(d.id);b.tx=ALTAR_POS.x+1.8;b.tz=ALTAR_POS.z+(i-(baterCabeca.length-1)/2)*1.1;b.ty=-Math.PI/2;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
  rad=Math.max(RASSIST,11);renderChips();for(const b of BS.values())b._t=''}
 let rad=4;
 
@@ -515,6 +521,7 @@ function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao
  else if(a==='rezando'){aL.rotation.set(-1.25,0,.62);aR.rotation.set(-1.25,0,-.62);body.rotation.x=.12+s(t*.9)*.05}
  else if(a==='flores'){aR.rotation.set(-.95,0,-.25);aL.rotation.set(-.8,0,.3);body.rotation.z=s(t*1.2)*.04}
  else if(a==='saudando'){const k=Math.max(0,s(t*1.1));body.rotation.x=k*.55;aL.rotation.set(0,0,.3);aR.rotation.set(0,0,-.3)}
+ else if(a==='cabeca'){const k=Math.max(0,s(t*1.3));body.rotation.x=.25+k*.95;aL.rotation.set(-.15,0,.18);aR.rotation.set(-.15,0,-.18)}
  if(b.up)b.up.rotation.x=-aR.rotation.x}
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;
  for(const f of flames)f.scale.y=.17+(RM?0:.03*Math.sin(T*11+f.id));
