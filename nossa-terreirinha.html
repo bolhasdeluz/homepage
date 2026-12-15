@@ -701,13 +701,20 @@ function ativarDuoPose(d1,d2,poseEscolhida){
  const b1=BS.get(d1.id),b2=BS.get(d2.id);if(!b1||!b2)return;
  duoPar={a:d1,b:d2,pose:poseEscolhida};duoAtivos.add(d1.id);duoAtivos.add(d2.id);
  b1.duoRole=poseEscolhida+'-a';b2.duoRole=poseEscolhida+'-b';
- // lado a lado, os dois de frente pro centro do terreiro (de frente um pro
- // outro ficava com as cabeças quase se tocando, parecendo beijo de tão
- // perto) — "a" fica de um lado, "b" do outro, na perpendicular da direção
- // de frente, e o braço de dentro de cada um é que se estica pro meio
  const phi=Math.atan2(-DUO_POS.x,-DUO_POS.z),px=Math.cos(phi),pz=-Math.sin(phi);
- b1.tx=DUO_POS.x-px*.95;b1.tz=DUO_POS.z-pz*.95;b1.ty=phi;
- b2.tx=DUO_POS.x+px*.95;b2.tz=DUO_POS.z+pz*.95;b2.ty=phi;
+ if(poseEscolhida==='abraco'){
+  // abraço: de frente um pro outro (um abraço de verdade), com distância
+  // suficiente pra cabeça não se tocar (0.84 de separação ficava parecendo
+  // beijo); os dois braços dos dois bonecos se mexem, não só um
+  b1.tx=DUO_POS.x-.6;b1.tz=DUO_POS.z;b1.ty=Math.PI/2;
+  b2.tx=DUO_POS.x+.6;b2.tz=DUO_POS.z;b2.ty=-Math.PI/2;
+ } else {
+  // mãos dadas: lado a lado, os dois de frente pro centro do terreiro —
+  // "a" fica de um lado, "b" do outro, na perpendicular da direção de
+  // frente, e só o braço de dentro de cada um se estica pro meio
+  b1.tx=DUO_POS.x-px*.95;b1.tz=DUO_POS.z-pz*.95;b1.ty=phi;
+  b2.tx=DUO_POS.x+px*.95;b2.tz=DUO_POS.z+pz*.95;b2.ty=phi;
+ }
  $('#duoBar').style.display='flex';$('#bot').style.display='none';
  if(ctl){ctl.target.set(DUO_POS.x,1.1,DUO_POS.z);
   const dir=C.position.clone().sub(ctl.target);if(dir.lengthSq()<1)dir.set(0,1.1,2.6);dir.setLength(4.2);
@@ -799,19 +806,20 @@ function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao
  body.rotation.set(0,0,0);aL.rotation.set(0,0,.12);aR.rotation.set(0,0,-.12);skirt.scale.set(1,1,1);mouth.scale.set(.07,.025,.04);spin.rotation.y*=.9;
  const s=x=>Math.sin(x);
  if(b.duoRole){
-  // pose em dupla sobrepõe a ação normal do boneco enquanto durar — os dois
-  // já ficam lado a lado, de frente pro centro (ver ativarDuoPose); só o
-  // braço de DENTRO (mais perto do parceiro) se mexe — o de fora fica no
-  // relaxo padrão (já definido ali em cima)
-  const souA=b.duoRole.endsWith('-a'),dentro=souA?aR:aL,sinal=souA?-1:1;
+  // pose em dupla sobrepõe a ação normal do boneco enquanto durar (ver
+  // ativarDuoPose pro posicionamento dos dois bonecos)
   if(b.duoRole.indexOf('abraco')===0){
-   // abraço: braço erguido, tipo em volta do ombro do outro
-   dentro.rotation.set(-75*Math.PI/180,souA?.14:-.14,sinal*-1.55);
-   body.rotation.x=.08;body.rotation.z=sinal*-.06+s(t*.8)*.02;
+   // abraço: de frente um pro outro (de verdade, não lado a lado) — os
+   // DOIS braços erguidos pra frente, abraçando de verdade (um braço só
+   // esticado ficava parecendo aperto de mão, não abraço)
+   aL.rotation.set(-1.4,0,.35);aR.rotation.set(-1.4,0,-.35);
+   body.rotation.x=.1+s(t*.8)*.02;
   } else {
-   // mãos dadas de verdade: braço quase esticado pra baixo, só um pouco
-   // pra dentro, se encontrando na altura do quadril — baseado em foto de
-   // referência (nada de braço erguido no peito)
+   // mãos dadas de verdade: lado a lado, só o braço de DENTRO (mais perto
+   // do parceiro) se mexe — o de fora fica no relaxo padrão (definido ali
+   // em cima). Braço quase esticado pra baixo, só um pouco pra dentro, se
+   // encontrando na altura do quadril — baseado em foto de referência
+   const souA=b.duoRole.endsWith('-a'),dentro=souA?aR:aL,sinal=souA?-1:1;
    dentro.rotation.set(-.35,souA?.32:-.32,sinal*-1.25);
    body.rotation.z=s(t*.6)*.015;
   }
