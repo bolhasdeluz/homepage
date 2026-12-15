@@ -805,12 +805,13 @@ function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao
   // dos dois — o de fora fica no relaxo padrão (já definido ali em cima).
   // Levanta BEM o braço (passa da altura do ombro) de propósito: a saia é
   // larga (raio .8) e esconde qualquer coisa perto da cintura/quadril — só
-  // um braço bem alto escapa da silhueta da saia. -1.9/.5 é o ponto exato
-  // (achado por simulação) onde as duas mãos realmente se encostam, dado o
-  // tamanho do braço e a distância entre os dois — mais baixo que isso o
-  // braço não alcança de jeito nenhum, por mais que gire
+  // um braço bem alto escapa da silhueta da saia. A rotação em y aqui é o
+  // que faz o braço abrir PRA FORA (de lado, alcançando o meio dos dois)
+  // em vez de cruzar pra DENTRO do próprio peito, que de frente pra câmera
+  // parecia encolhido/fechado — achado por simulação, junto com o x e o z,
+  // pro ponto exato onde as duas mãos se encostam
   const souA=b.duoRole.endsWith('-a'),dentro=souA?aR:aL,sinal=souA?-1:1;
-  dentro.rotation.set(-1.9,0,sinal*.5);
+  dentro.rotation.set(-1.8,souA?-.14:.14,sinal*1.22);
   if(b.duoRole.indexOf('abraco')===0){body.rotation.x=.08;body.rotation.z=sinal*-.06+s(t*.8)*.02}
   else{body.rotation.z=s(t*.6)*.015}
  }
