@@ -424,7 +424,7 @@ function addProps(b){const a=b.d.giraAvatar.acao;
  if(a==='defumacao'){const sw=new THREE.Group();b.hR.add(sw);b.swing=sw;cyl(.012,.45,'#8a8a8a',0,-.22,0,sw);const bowl=mk(new THREE.SphereGeometry(.17,18,10,0,TAU,Math.PI*.5,Math.PI*.5),'#9a4a2e',0,-.42,0,sw);sph(.1,emberMat,0,-.47,0,sw);b.emit=bowl}
  else if(a==='polvora'){const pile=mk(G.cone,'#4e4946',0,.08,1.0,b.root);pile.scale.set(.17,.16,.17);const r=new THREE.Mesh(new THREE.RingGeometry(.34,.38,40),new THREE.MeshBasicMaterial({color:'#fffaf0'}));r.rotation.x=-Math.PI/2;r.position.set(0,.02,1.0);b.root.add(r);const pot=mk(G.cyl,'#d9cbb5',0,.05,.05,b.hR);pot.scale.set(.09,.14,.09);b.emit=b.hR}
  else if(a==='sineta'){const u=new THREE.Group();b.hR.add(u);b.up=u;cyl(.03,.22,'#8a5a3c',0,.1,0,u);const bell=mk(G.cone,'#e9b949',0,-.07,0,u);bell.scale.set(.13,.18,.13);sph(.04,'#e9b949',0,-.18,0,u);b.bell=u;b.emit=b.hR}
- else if(a==='atabaque'){const dr=new THREE.Group();const s=.92+(b.d.id.length%3)*.07;dr.scale.setScalar(s);dr.position.set(0,0,.74);b.root.add(dr);mk(new THREE.CylinderGeometry(.36,.27,1,22),'#8a5a3c',0,.5,0,dr);cyl(.375,.03,'#efe2c8',0,1.01,0,dr);[.28,.7].forEach(y=>{const t=mk(new THREE.TorusGeometry(.33-y*.05+.03,.025,6,26),'#e9d6a8',0,y,0,dr);t.rotation.x=Math.PI/2});b.drumTop=1.01*s}
+ else if(a==='atabaque'){const dr=new THREE.Group();const s=.92+(b.d.id.length%3)*.07;dr.scale.setScalar(s);dr.position.set(0,0,.74);b.root.add(dr);mk(new THREE.CylinderGeometry(.36,.27,1,22),'#8a5a3c',0,.5,0,dr);cyl(.375,.03,'#efe2c8',0,1.01,0,dr);[.28,.7].forEach(y=>{const t=mk(new THREE.TorusGeometry(.33-y*.05+.03,.025,6,26),'#e9d6a8',0,y,0,dr);t.rotation.x=Math.PI/2});b.drumTop=1.01*s;b.drum=dr}
  else if(a==='vela'){const u=new THREE.Group();b.hR.add(u);b.up=u;cyl(.05,.32,'#fbf6ec',0,.12,0,u);const f=mk(G.cone,flameMat,0,.34,0,u);f.scale.set(.045,.12,.045);f.castShadow=false;b.flame=f}
  else if(a==='flores'){const u=new THREE.Group();b.hR.add(u);b.up=u;for(let i=0;i<5;i++){const x=(i-2)*.05;const s=mk(G.cyl,'#3f8a4c',x,.12,0,u);s.scale.set(.015,.35,.015);sph(.08,i%2?'#ffffff':'#fff2c4',x*2.2,.33+(i%2)*.06,0,u)}}
  else if(a==='cantando'){b.emit=b.mouth}}
@@ -715,6 +715,7 @@ function ativarDuoPose(d1,d2,poseEscolhida){
   b1.tx=DUO_POS.x-px*.95;b1.tz=DUO_POS.z-pz*.95;b1.ty=phi;
   b2.tx=DUO_POS.x+px*.95;b2.tz=DUO_POS.z+pz*.95;b2.ty=phi;
  }
+ [b1,b2].forEach(b=>{if(b.swing)b.swing.visible=false;if(b.up)b.up.visible=false;if(b.drum)b.drum.visible=false});
  $('#duoBar').style.display='flex';$('#bot').style.display='none';
  if(ctl){ctl.target.set(DUO_POS.x,1.1,DUO_POS.z);
   const dir=C.position.clone().sub(ctl.target);if(dir.lengthSq()<1)dir.set(0,1.1,2.6);dir.setLength(4.2);
@@ -724,6 +725,7 @@ function sairDaPoseDupla(){
  if(!duoPar)return;
  const b1=BS.get(duoPar.a.id),b2=BS.get(duoPar.b.id);
  if(b1)delete b1.duoRole;if(b2)delete b2.duoRole;
+ [b1,b2].forEach(b=>{if(!b)return;if(b.swing)b.swing.visible=true;if(b.up)b.up.visible=true;if(b.drum)b.drum.visible=true});
  duoAtivos.delete(duoPar.a.id);duoAtivos.delete(duoPar.b.id);
  duoPar=null;$('#duoBar').style.display='none';$('#bot').style.display='flex';sync();
 }
@@ -812,7 +814,7 @@ function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao
    // abraço: de frente um pro outro (de verdade, não lado a lado) — os
    // DOIS braços erguidos pra frente, abraçando de verdade (um braço só
    // esticado ficava parecendo aperto de mão, não abraço)
-   aL.rotation.set(-1.4,0,.35);aR.rotation.set(-1.4,0,-.35);
+   aL.rotation.set(-1.55,0,.35);aR.rotation.set(-1.55,0,-.35);
    body.rotation.x=.1+s(t*.8)*.02;
   } else {
    // mãos dadas de verdade: lado a lado, só o braço de DENTRO (mais perto
@@ -859,7 +861,7 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  else{meuGlow.visible=false;meuGlow2.visible=false}
  for(const b of BS.values()){const r=b.root;r.position.x+=(b.tx-r.position.x)*.08;r.position.z+=(b.tz-r.position.z)*.08;r.rotation.y+=((b.ty-r.rotation.y+Math.PI*3)%TAU-Math.PI)*.08;
   const t=RM?b.ph:T+b.ph;pose(b,t,RM?0:dt);
-  if(!RM&&T>b.nextFx){const a=b.d.giraAvatar.acao;
+  if(!RM&&!b.duoRole&&T>b.nextFx){const a=b.d.giraAvatar.acao;
    if(a==='defumacao'&&b.emit){b.emit.getWorldPosition(wp);wp.y+=.1;fx('smoke',wp);b.nextFx=T+.22}
    else if(a==='cantando'){b.mouth.getWorldPosition(wp);wp.y+=.25;fx('note',wp);b.nextFx=T+.75+Math.random()*.4}
    else if(a==='polvora'){b.hR.getWorldPosition(wp);fx('grain',wp);b.nextFx=T+.12}
