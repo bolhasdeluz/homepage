@@ -801,13 +801,20 @@ function pose(b,t,dt){const{aL,aR,body,spin,skirt,mouth}=b,a=b.d.giraAvatar.acao
  if(b.duoRole){
   // pose em dupla sobrepõe a ação normal do boneco enquanto durar — os dois
   // já ficam lado a lado, de frente pro centro (ver ativarDuoPose); só o
-  // braço de DENTRO (mais perto do parceiro) se mexe, esticando pro meio
-  // dos dois — o de fora fica no relaxo padrão (já definido ali em cima).
-  // Braço em 75° exatos — diagonal pra baixo, tipo "\ /"
+  // braço de DENTRO (mais perto do parceiro) se mexe — o de fora fica no
+  // relaxo padrão (já definido ali em cima)
   const souA=b.duoRole.endsWith('-a'),dentro=souA?aR:aL,sinal=souA?-1:1;
-  dentro.rotation.set(-75*Math.PI/180,souA?.14:-.14,sinal*-1.55);
-  if(b.duoRole.indexOf('abraco')===0){body.rotation.x=.08;body.rotation.z=sinal*-.06+s(t*.8)*.02}
-  else{body.rotation.z=s(t*.6)*.015}
+  if(b.duoRole.indexOf('abraco')===0){
+   // abraço: braço erguido, tipo em volta do ombro do outro
+   dentro.rotation.set(-75*Math.PI/180,souA?.14:-.14,sinal*-1.55);
+   body.rotation.x=.08;body.rotation.z=sinal*-.06+s(t*.8)*.02;
+  } else {
+   // mãos dadas de verdade: braço quase esticado pra baixo, só um pouco
+   // pra dentro, se encontrando na altura do quadril — baseado em foto de
+   // referência (nada de braço erguido no peito)
+   dentro.rotation.set(-.35,souA?.32:-.32,sinal*-1.05);
+   body.rotation.z=s(t*.6)*.015;
+  }
  }
  else if(a==='palma'){const c=(s(t*7)+1)/2;aL.rotation.set(-1.15,0,.5+c*.32);aR.rotation.set(-1.15,0,-.5-c*.32);body.rotation.z=s(t*1.7)*.04}
  else if(a==='atabaque'){aL.rotation.set(-.95+s(t*9)*.28,0,.28);aR.rotation.set(-.95-s(t*9)*.28,0,-.28);body.rotation.x=.08}
