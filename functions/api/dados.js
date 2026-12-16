@@ -1,5 +1,24 @@
-import { ehAdmin } from '../_lib/admin-auth.js';
+import { ehAdmin, emailVerificado, ADMIN_EMAILS } from '../_lib/admin-auth.js';
 // functions/api/dados.js
+
+// Chaves com nome, valor pago ou e-mail de cada pessoa. Antes qualquer um com
+// o endereço lia essas listas (só a gravação pedia senha). Agora a leitura
+// também exige login: admin (senha ou conta Google de admin) ou uma pessoa
+// logada cujo e-mail está no vínculo nome↔e-mail da Tesouraria (é quem usa
+// Meus Pagamentos e o card de mensalidade). O conector MCP e o backup leem o
+// KV direto, com token próprio, e não passam por aqui.
+const CHAVES_PRIVADAS = ['lancamentos', 'ag_pgtos', 'ag_pessoas', 'caixa', 'vinculo_membros'];
+
+async function podeLerTesouraria(request, env) {
+  const senha = request.headers.get('X-Admin-Password');
+  if (senha && env.ADMIN_PASSWORD && senha === env.ADMIN_PASSWORD) return true;
+  const email = await emailVerificado(request);
+  if (!email) return false;
+  if (ADMIN_EMAILS.includes(email)) return true;
+  const vinculo = await env.TESOURARIA_KV.get('vinculo_membros', { type: 'json' });
+  if (!vinculo || typeof vinculo !== 'object') return false;
+  return Object.values(vinculo).some((e) => typeof e === 'string' && e.trim().toLowerCase() === email);
+}
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -10,7 +29,7 @@ export async function onRequest(context) {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, Authorization',
   };
 
   if (request.method === 'OPTIONS') return new Response(null, { headers });
@@ -22,6 +41,9 @@ export async function onRequest(context) {
   }
 
   if (request.method === 'GET') {
+    if (CHAVES_PRIVADAS.includes(chave) && !(await podeLerTesouraria(request, env))) {
+      return new Response(JSON.stringify({ erro: 'Não autorizado' }), { status: 401, headers });
+    }
     const valor = await env.TESOURARIA_KV.get(chave);
     return new Response(valor || 'null', { headers });
   }

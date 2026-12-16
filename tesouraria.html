@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script src="/assets/dados-auth.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -6401,6 +6402,9 @@ function cabecalhosAdmin(extra) {
 window.cabecalhosAdmin = cabecalhosAdmin;
 
 onAuthStateChanged(auth, async (user) => {
+  // leitura protegida da Tesouraria (ver /assets/dados-auth.js)
+  window._blTokenParaDados = () => (auth.currentUser ? auth.currentUser.getIdToken() : '');
+  window._blAuthDadosPronto?.();
   window._blCurrentUser = user;
   await _atualizarAdminIdToken();
   if (user) {

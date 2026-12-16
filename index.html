@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script src="/assets/dados-auth.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bolhas de Luz — Terreiro de Umbanda e Quimbanda</title>
@@ -25505,6 +25506,9 @@ window.toggleTimelineItem = async function(key) {
 
 // ── AUTH STATE ──
 onAuthStateChanged(auth, async (user) => {
+  // leitura protegida da Tesouraria (ver /assets/dados-auth.js)
+  window._blTokenParaDados = () => (auth.currentUser ? auth.currentUser.getIdToken() : '');
+  window._blAuthDadosPronto?.();
   currentUser = user;
   window.currentUser = user; // acessível pro script da notificação push, que roda fora do module
   // esperado antes de seguir — carregarPerfil (logo abaixo) já manda esse
