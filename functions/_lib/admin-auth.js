@@ -15,7 +15,7 @@
 const FIREBASE_API_KEY = 'AIzaSyDZ_vFMHZ7t7nyJWJPRfD280VZzagqY5Ws';
 
 // mesma lista usada em index.html (ADMIN_EMAILS) — se mudar lá, mudar aqui também
-const ADMIN_EMAILS = ['bolhasdeluz@gmail.com', 'annagomes.bdl@gmail.com'];
+export const ADMIN_EMAILS = ['bolhasdeluz@gmail.com', 'annagomes.bdl@gmail.com'];
 
 async function emailDoIdToken(idToken) {
   try {
