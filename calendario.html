@@ -302,6 +302,7 @@ textarea{resize:vertical;min-height:80px;line-height:1.6}
   </div>
   <input class="cal-search" id="searchInput" type="text" placeholder="Buscar…" oninput="onSearch(this.value)">
   <button class="cal-toggle" id="btnPassadas" onclick="togglePassadas()">📜 Passadas</button>
+  <button class="cal-toggle" onclick="assinarAgendaGoogle()" title="Assina as sessões públicas no seu Google Agenda — atualiza sozinho quando tiver sessão nova">📆 Assinar agenda</button>
   <input type="file" id="icsInput" accept=".ics" style="display:none" onchange="importarICS(this)">
   <button class="cal-btn-add filhas-only" onclick="document.getElementById('icsInput').click()">⬆ .ics</button>
   <button class="cal-btn-add filhas-only" onclick="exportarSessoesCSV()">⬇ CSV</button>
@@ -829,6 +830,15 @@ window.confirmarImport=async()=>{
   const btn=document.querySelector('.import-overlay .btn-save');btn.textContent='Importando…';btn.disabled=true;
   let ok=0,err=0;for(const ev of sel){try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...ev,senha})});if(r.status===403){alert('Senha incorreta.');btn.textContent='Importar';btn.disabled=false;return;}if(r.ok){sessoes.push(await r.json());ok++;}else err++;}catch{err++;}}
   sessoes.sort((a,b)=>a.data.localeCompare(b.data));fecharImport();renderLista();btn.textContent='Importar';btn.disabled=false;toast(`${ok} importada(s)!`);
+};
+
+// assinatura da agenda pública (sessões abertas, feed .ics gerado em
+// /api/agenda-publica.ics) — diferente do gerarICS abaixo (que baixa só 1
+// evento), isso aqui assina a lista inteira de uma vez e atualiza sozinho
+// quando o Google relê a URL, sem precisar reimportar nada
+window.assinarAgendaGoogle=()=>{
+  const url=location.origin+'/api/agenda-publica.ics';
+  window.open('https://calendar.google.com/calendar/render?cid='+encodeURIComponent(url),'_blank');
 };
 
 window.gerarICS=(id)=>{
