@@ -318,7 +318,14 @@ var lancamentos = [];
 var anoAtivo = null;
 var modoComparativo = false;
 var modoPrevisao = false;
+var mostrarInativos = false;
 var charts = {};
+
+function toggleMostrarInativos() {
+  mostrarInativos = !mostrarInativos;
+  renderRelatorio();
+}
+window.toggleMostrarInativos = toggleMostrarInativos;
 
 function today() { return new Date().toISOString().split('T')[0]; }
 function fmt(val) { return 'R$ ' + Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -871,7 +878,10 @@ function renderRelatorio() {
       + '</div>';
     html += '<div class="chart-card"><div class="chart-wrap"><canvas id="chart-pag-dias"></canvas></div>'
       + '<div class="chart-hint">Cada barra é um dia do mês (1 a 31) · ' + totalPag + ' pagamento(s) em ' + anoAtivo + '</div></div>';
-    html += '<div class="sec-title">Por pessoa, em cada mês de ' + anoAtivo + '</div>';
+    html += '<div class="sec-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">'
+      + '<span>Por pessoa, em cada mês de ' + anoAtivo + '</span>'
+      + '<button style="background:var(--gold-dim);border:1px solid var(--border);border-radius:20px;color:var(--gold);font-family:\'DM Sans\',sans-serif;font-size:.64rem;text-transform:none;letter-spacing:normal;padding:4px 10px;cursor:pointer;white-space:nowrap;" onclick="toggleMostrarInativos()">' + (mostrarInativos ? '🙈 Ocultar inativos' : '👁 Mostrar inativos') + '</button>'
+      + '</div>';
     html += '<div class="chart-card">' + montarHeatmapHTML(pagsAno) + '</div>';
   } else if (anoAtivo !== anoAtualReal) {
     html += '<div class="chart-card"><div class="chart-hint" style="padding:6px 0">Nenhum pagamento de mensalidade registrado em ' + anoAtivo + '.</div></div>';
@@ -1423,6 +1433,10 @@ function montarHeatmapHTML(pags) {
   var labelMes = function(m) { return MESES_LABEL_CURTO[parseInt(m.slice(5,7),10) - 1]; };
 
   var membros = Object.keys(porMembro).sort(function(a,b){ return diaMedioDoMembro(a,pags) - diaMedioDoMembro(b,pags); });
+  if (!mostrarInativos) {
+    var ativosHoje = getMembrosAtivos();
+    membros = membros.filter(function(m){ return ativosHoje.indexOf(m) !== -1; });
+  }
 
   var thead = '<tr><th>Pessoa</th>' + mesesOrdenados.map(function(m){ return '<th style="text-align:center">' + labelMes(m) + '</th>'; }).join('') + '<th style="text-align:center">Média</th></tr>';
 
