@@ -254,8 +254,27 @@ var MESES_LABEL_CURTO = MESES_NOMES_FULL.map(function(m){ return m.slice(0,3); }
 var lancamentos = [];
 var anoAtivo = 'todos';
 var charts = {};
+// lista de membros, quem saiu/entrou quando e quem é isenta — mesma fonte
+// (/api/membros) que Tesouraria e Relatório Anual usam, pra saber quem
+// ainda deve pagar esse mês (ver previsaoMesAtual())
+var MEMBROS_SAIDA = {};
+var MEMBROS_ENTRADA = {};
+var MEMBROS_TODOS = [];
+var MEMBROS_ISENTOS = {};
 
 function fmtData(d) { if (!d) return ''; var p = d.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+function today() { return new Date().toISOString().split('T')[0]; }
+
+function getMembrosAtivos(mesRef) {
+  var ref = mesRef || today().slice(0,7);
+  return MEMBROS_TODOS.filter(function(m){
+    if (MEMBROS_ISENTOS[m]) return false;
+    var entrada = MEMBROS_ENTRADA[m];
+    if (entrada && ref < entrada) return false;
+    var saida = MEMBROS_SAIDA[m];
+    return !saida || ref < saida;
+  });
+}
 
 // ── Ocultar nomes — mesma chave de localStorage que Tesouraria/Relatório
 // Anual usam, então o estado é compartilhado automaticamente entre as 3 ──
@@ -338,14 +357,72 @@ function renderAnoBar() {
   document.getElementById('ano-bar').innerHTML = html;
 }
 
+// ── Previsão do mês atual — de quem ainda falta pagar, quando ela costuma
+// pagar (média histórica, de TODOS os anos, não só o filtro de ano da tela)
+function diaMedioDoMembro(membro, historico) {
+  var dias = historico.filter(function(p){ return p.membro === membro; }).map(function(p){ return p.dia; });
+  if (!dias.length) return null;
+  return dias.reduce(function(a,b){ return a+b; }, 0) / dias.length;
+}
+
+function previsaoMesAtual() {
+  var mesAtual = today().slice(0,7);
+  var diaHoje = parseInt(today().slice(8,10), 10);
+  var historico = pagamentosMensalidade();
+  var ativos = getMembrosAtivos(mesAtual);
+  var jaPagaram = {};
+  historico.forEach(function(p){ if (p.mes === mesAtual) jaPagaram[p.membro] = true; });
+
+  var pendentes = ativos.filter(function(m){ return !jaPagaram[m]; }).map(function(m){
+    var media = diaMedioDoMembro(m, historico);
+    var previsto = media === null ? null : Math.round(media);
+    var status = previsto === null ? 'sem-historico' : (previsto < diaHoje ? 'atrasada' : 'a-vencer');
+    return { membro: m, previsto: previsto, status: status };
+  });
+
+  // atrasadas primeiro (mais urgente), depois a-vencer por dia mais próximo,
+  // sem histórico por último (não dá pra saber quando esperar)
+  var ordem = { 'atrasada': 0, 'a-vencer': 1, 'sem-historico': 2 };
+  pendentes.sort(function(a,b){
+    if (ordem[a.status] !== ordem[b.status]) return ordem[a.status] - ordem[b.status];
+    if (a.previsto === null || b.previsto === null) return 0;
+    return a.previsto - b.previsto;
+  });
+  return { mesAtual: mesAtual, diaHoje: diaHoje, total: ativos.length, pendentes: pendentes };
+}
+
+function montarPrevisaoHTML() {
+  var p = previsaoMesAtual();
+  var mesLabel = MESES_NOMES_FULL[parseInt(p.mesAtual.slice(5,7),10) - 1] + '/' + p.mesAtual.slice(0,4);
+  if (!p.pendentes.length) {
+    return '<div class="sec-title" style="margin-top:0">Previsão de ' + mesLabel + '</div>'
+      + '<div class="chart-hint" style="padding:10px 0">Todo mundo que é esperado já pagou esse mês 🎉</div>';
+  }
+  var STATUS_LABEL = { 'atrasada': '⚠️ Atrasada', 'a-vencer': '📅 A vencer', 'sem-historico': '— Sem histórico' };
+  var STATUS_COR = { 'atrasada': 'var(--red)', 'a-vencer': 'var(--gold)', 'sem-historico': 'var(--text-dim)' };
+  var linhas = p.pendentes.map(function(x){
+    var dia = x.previsto === null ? '—' : ('dia ' + x.previsto);
+    return '<tr>'
+      + '<td class="heat-nome">' + nomePessoa(x.membro) + '</td>'
+      + '<td style="text-align:center;font-family:\'DM Sans\',sans-serif;font-size:.74rem;color:var(--text-dim);border-bottom:1px solid rgba(196,57,107,.07);padding:5px 3px;">' + dia + '</td>'
+      + '<td style="text-align:center;font-family:\'Cinzel\',serif;font-size:.6rem;font-weight:700;letter-spacing:.03em;color:' + STATUS_COR[x.status] + ';border-bottom:1px solid rgba(196,57,107,.07);padding:5px 3px;white-space:nowrap;">' + STATUS_LABEL[x.status] + '</td>'
+      + '</tr>';
+  }).join('');
+  return '<div class="sec-title" style="margin-top:0">Previsão de ' + mesLabel + '</div>'
+    + '<div class="heat-wrap"><table class="heat-table" style="min-width:0"><thead><tr><th>Pessoa</th><th>Dia esperado</th><th>Status</th></tr></thead><tbody>' + linhas + '</tbody></table></div>'
+    + '<div class="chart-hint">' + p.pendentes.length + ' de ' + p.total + ' membro(s) ainda não pagou esse mês · "Dia esperado" é a média histórica do dia em que cada pessoa costuma pagar · hoje é dia ' + p.diaHoje + '</div>';
+}
+
 function renderRelatorio() {
   destruirGraficos();
   renderAnoBar();
   var pags = pagamentosDoEscopo();
   var el = document.getElementById('conteudo');
 
+  var previsaoHTML = '<div class="chart-card">' + montarPrevisaoHTML() + '</div>';
+
   if (!pags.length) {
-    el.innerHTML = '<div class="empty-ano">Nenhum pagamento de mensalidade registrado' + (anoAtivo === 'todos' ? '' : (' em ' + anoAtivo)) + ' ainda.</div>';
+    el.innerHTML = previsaoHTML + '<div class="empty-ano">Nenhum pagamento de mensalidade registrado' + (anoAtivo === 'todos' ? '' : (' em ' + anoAtivo)) + ' ainda.</div>';
     return;
   }
 
@@ -357,7 +434,9 @@ function renderRelatorio() {
   var maior = Math.max(inicio, meio, fim);
 
   el.innerHTML =
-    '<div class="sec-title">Período do mês que mais recebe mensalidade</div>'
+    previsaoHTML
+
+    + '<div class="sec-title">Período do mês que mais recebe mensalidade</div>'
     + '<div class="periodo-grid">'
     +   '<div class="periodo-card' + (inicio === maior ? ' destaque' : '') + '"><div class="periodo-label">Início (1–10)</div><div class="periodo-valor">' + pct(inicio) + '%</div><div class="periodo-sub">' + inicio + ' pagamento(s)</div></div>'
     +   '<div class="periodo-card' + (meio === maior ? ' destaque' : '') + '"><div class="periodo-label">Meio (11–20)</div><div class="periodo-valor">' + pct(meio) + '%</div><div class="periodo-sub">' + meio + ' pagamento(s)</div></div>'
@@ -448,9 +527,20 @@ function montarHeatmapHTML(pags) {
 
 // ── CARREGAMENTO DE DADOS ────────────────────────────────────────
 function carregarDados() {
-  fetch('/api/dados?chave=lancamentos').then(function(r){ return r.json(); })
-    .then(function(dados){
+  Promise.all([
+    fetch('/api/dados?chave=lancamentos').then(function(r){ return r.json(); }),
+    fetch('/api/membros').then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; })
+  ])
+    .then(function(resultados){
+      var dados = resultados[0];
+      var membros = resultados[1];
       lancamentos = Array.isArray(dados) ? dados : [];
+      if (membros) {
+        MEMBROS_TODOS = membros.membrosTodos || [];
+        MEMBROS_SAIDA = membros.membrosSaida || {};
+        MEMBROS_ENTRADA = membros.membrosEntrada || {};
+        MEMBROS_ISENTOS = membros.membrosIsentos || {};
+      }
       anoAtivo = escolherAnoInicial();
       document.getElementById('tela-carregando').style.display = 'none';
       document.getElementById('app').style.display = 'block';
