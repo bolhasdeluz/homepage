@@ -259,7 +259,6 @@ document.getElementById('boas-vindas').style.display = 'block';
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
         <button class="header-toggle" id="btn-toggle-nomes-ra" onclick="toggleNomesRA()">🙈 Ocultar nomes</button>
-        <a class="header-toggle" href="/relatorio-pagamentos.html" target="_blank" style="text-decoration:none">📅 Pagamentos ↗</a>
         <a class="header-voltar" href="/tesouraria">← Tesouraria</a>
       </div>
     </div>
@@ -851,8 +850,35 @@ function renderRelatorio() {
   });
   html += '</div>';
 
+  var pagsAno = pagamentosMensalidade().filter(function(p){ return p.mes.slice(0,4) === anoAtivo; });
+  var anoAtualReal = String(new Date().getFullYear());
+  html += '<div class="sec-title">💳 Quando as mensalidades entram</div>';
+  if (anoAtivo === anoAtualReal) {
+    html += '<div class="chart-card">' + montarPrevisaoHTML() + '</div>';
+  }
+  if (pagsAno.length) {
+    var totalPag = pagsAno.length;
+    var iniPag = pagsAno.filter(function(p){ return p.dia <= 10; }).length;
+    var meioPag = pagsAno.filter(function(p){ return p.dia >= 11 && p.dia <= 20; }).length;
+    var fimPag = pagsAno.filter(function(p){ return p.dia >= 21; }).length;
+    var pctPagDia = function(n){ return Math.round(n / totalPag * 100); };
+    var maiorPag = Math.max(iniPag, meioPag, fimPag);
+    html += '<div class="stats-grid">'
+      +   '<div class="stat-card"' + (iniPag===maiorPag?' style="border-color:rgba(196,57,107,.4)"':'') + '><div class="stat-label">Início (1–10)</div><div class="stat-valor" style="color:var(--gold)">' + pctPagDia(iniPag) + '%</div></div>'
+      +   '<div class="stat-card"' + (meioPag===maiorPag?' style="border-color:rgba(196,57,107,.4)"':'') + '><div class="stat-label">Meio (11–20)</div><div class="stat-valor" style="color:var(--gold)">' + pctPagDia(meioPag) + '%</div></div>'
+      +   '<div class="stat-card"' + (fimPag===maiorPag?' style="border-color:rgba(196,57,107,.4)"':'') + '><div class="stat-label">Fim (21–31)</div><div class="stat-valor" style="color:var(--gold)">' + pctPagDia(fimPag) + '%</div></div>'
+      + '</div>';
+    html += '<div class="chart-card"><div class="chart-wrap"><canvas id="chart-pag-dias"></canvas></div>'
+      + '<div class="chart-hint">Cada barra é um dia do mês (1 a 31) · ' + totalPag + ' pagamento(s) em ' + anoAtivo + '</div></div>';
+    html += '<div class="sec-title">Por pessoa, em cada mês de ' + anoAtivo + '</div>';
+    html += '<div class="chart-card">' + montarHeatmapHTML(pagsAno) + '</div>';
+  } else if (anoAtivo !== anoAtualReal) {
+    html += '<div class="chart-card"><div class="chart-hint" style="padding:6px 0">Nenhum pagamento de mensalidade registrado em ' + anoAtivo + '.</div></div>';
+  }
+
   conteudo.innerHTML = html;
   montarGraficos(dados, cat);
+  montarGraficoPagamentosDias(pagsAno);
 }
 
 var MESES_LABEL_CURTO = MESES_NOMES_FULL.map(function(m){ return m.slice(0,3); });
@@ -1214,6 +1240,140 @@ var COR_PREVISAO = '#c9a227';
 function destruirGraficos() {
   Object.keys(charts).forEach(function(k){ try { charts[k].destroy(); } catch(e){} });
   charts = {};
+}
+
+// ══════════════════════════════════════════════════════════════════
+// QUANDO AS MENSALIDADES ENTRAM — cards dentro do próprio Relatório Anual
+// (mesmos lançamentos, mesma var anoAtivo; sem página/link à parte).
+// ══════════════════════════════════════════════════════════════════
+
+// extrai os pagamentos de mensalidade (mesmo critério de eMensalidade em
+// calcularMesesPanorama: entrada, com membro, que não é "extra") e o dia do
+// mês que cada um caiu de verdade
+function pagamentosMensalidade() {
+  var out = [];
+  lancamentos.forEach(function(l) {
+    if (l.tipo !== 'entrada' || !l.membro || l.subTipo === 'extra' || !l.data) return;
+    var dia = parseInt(l.data.slice(8, 10), 10);
+    if (!(dia >= 1 && dia <= 31)) return;
+    var mes = l.competencia || l.data.slice(0, 7);
+    out.push({ membro: l.membro, data: l.data, dia: dia, mes: mes, valor: l.valor });
+  });
+  return out;
+}
+
+// cor sequencial (um hue só, rosa da casa, claro→escuro pelo dia do mês)
+function corDia(dia) { return 'rgba(196,57,107,' + (.14 + (dia - 1) / 30 * .68).toFixed(2) + ')'; }
+function corTextoDia(dia) { return dia > 20 ? '#fff' : '#2a1a22'; }
+
+function diaMedioDoMembro(membro, historico) {
+  var dias = historico.filter(function(p){ return p.membro === membro; }).map(function(p){ return p.dia; });
+  if (!dias.length) return null;
+  return dias.reduce(function(a,b){ return a+b; }, 0) / dias.length;
+}
+
+// previsão do mês ATUAL de verdade (hoje), independente do ano que está
+// sendo visto no relatório — por isso só aparece na aba do ano corrente
+function previsaoMesAtual() {
+  var hoje = new Date().toISOString().split('T')[0];
+  var mesAtual = hoje.slice(0,7);
+  var diaHoje = parseInt(hoje.slice(8,10), 10);
+  var historico = pagamentosMensalidade();
+  var ativos = getMembrosAtivos(mesAtual);
+  var jaPagaram = {};
+  historico.forEach(function(p){ if (p.mes === mesAtual) jaPagaram[p.membro] = true; });
+
+  var pendentes = ativos.filter(function(m){ return !jaPagaram[m]; }).map(function(m){
+    var media = diaMedioDoMembro(m, historico);
+    var previsto = media === null ? null : Math.round(media);
+    var status = previsto === null ? 'sem-historico' : (previsto < diaHoje ? 'atrasada' : 'a-vencer');
+    return { membro: m, previsto: previsto, status: status };
+  });
+
+  var ordem = { 'atrasada': 0, 'a-vencer': 1, 'sem-historico': 2 };
+  pendentes.sort(function(a,b){
+    if (ordem[a.status] !== ordem[b.status]) return ordem[a.status] - ordem[b.status];
+    if (a.previsto === null || b.previsto === null) return 0;
+    return a.previsto - b.previsto;
+  });
+  return { mesAtual: mesAtual, diaHoje: diaHoje, total: ativos.length, pendentes: pendentes };
+}
+
+function montarPrevisaoHTML() {
+  var p = previsaoMesAtual();
+  var mesLabel = MESES_NOMES_FULL[parseInt(p.mesAtual.slice(5,7),10) - 1] + '/' + p.mesAtual.slice(0,4);
+  if (!p.pendentes.length) {
+    return '<div class="sec-title" style="margin-top:0">Previsão de ' + mesLabel + '</div>'
+      + '<div class="chart-hint" style="padding:10px 0">Todo mundo que é esperado já pagou esse mês 🎉</div>';
+  }
+  var STATUS_LABEL = { 'atrasada': '⚠️ Atrasada', 'a-vencer': '📅 A vencer', 'sem-historico': '— Sem histórico' };
+  var STATUS_COR = { 'atrasada': 'var(--red)', 'a-vencer': 'var(--gold)', 'sem-historico': 'var(--text-dim)' };
+  var linhas = p.pendentes.map(function(x){
+    var dia = x.previsto === null ? '—' : ('dia ' + x.previsto);
+    return '<tr>'
+      + '<td class="mes-nome" style="font-family:\'Crimson Pro\',serif;font-weight:400;">' + nomePessoa(x.membro) + '</td>'
+      + '<td style="text-align:center;font-family:\'DM Sans\',sans-serif;font-size:.78rem;color:var(--text-dim);">' + dia + '</td>'
+      + '<td style="text-align:center;font-family:\'Cinzel\',serif;font-size:.6rem;font-weight:700;letter-spacing:.03em;color:' + STATUS_COR[x.status] + ';white-space:nowrap;">' + STATUS_LABEL[x.status] + '</td>'
+      + '</tr>';
+  }).join('');
+  return '<div class="sec-title" style="margin-top:0">Previsão de ' + mesLabel + '</div>'
+    + '<div class="mtab-wrap"><table class="mtab"><tr><th>Pessoa</th><th style="text-align:center">Dia esperado</th><th style="text-align:center">Status</th></tr>' + linhas + '</table></div>'
+    + '<div class="chart-hint">' + p.pendentes.length + ' de ' + p.total + ' membro(s) ainda não pagou esse mês · "Dia esperado" é a média histórica do dia em que cada pessoa costuma pagar · hoje é dia ' + p.diaHoje + '</div>';
+}
+
+// tabela pessoa × mês com o dia pago em cada um — dobra de "versão em
+// tabela" do gráfico (o número já é o próprio dado, a cor só reforça)
+function montarHeatmapHTML(pags) {
+  var porMembro = {};
+  pags.forEach(function(p){
+    if (!porMembro[p.membro]) porMembro[p.membro] = {};
+    porMembro[p.membro][p.mes] = p;
+  });
+
+  var mesesPresentes = {};
+  pags.forEach(function(p){ mesesPresentes[p.mes] = true; });
+  var mesesOrdenados = Object.keys(mesesPresentes).sort();
+  var labelMes = function(m) { return MESES_LABEL_CURTO[parseInt(m.slice(5,7),10) - 1]; };
+
+  var membros = Object.keys(porMembro).sort(function(a,b){ return diaMedioDoMembro(a,pags) - diaMedioDoMembro(b,pags); });
+
+  var thead = '<tr><th>Pessoa</th>' + mesesOrdenados.map(function(m){ return '<th style="text-align:center">' + labelMes(m) + '</th>'; }).join('') + '<th style="text-align:center">Média</th></tr>';
+
+  var tbody = membros.map(function(nome){
+    var dados = porMembro[nome];
+    var celulas = mesesOrdenados.map(function(m){
+      var p = dados[m];
+      if (!p) return '<td style="text-align:center;color:var(--text-dim);font-style:italic;">—</td>';
+      return '<td style="text-align:center;font-family:\'DM Sans\',sans-serif;font-size:.74rem;font-weight:600;background:' + corDia(p.dia) + ';color:' + corTextoDia(p.dia) + ';border-radius:4px;" title="' + fmtData(p.data) + '">' + p.dia + '</td>';
+    }).join('');
+    var media = Math.round(diaMedioDoMembro(nome, pags));
+    return '<tr><td class="mes-nome" style="font-family:\'Crimson Pro\',serif;font-weight:400;">' + nomePessoa(nome) + '</td>' + celulas + '<td style="text-align:center;font-family:\'Cinzel\',serif;font-size:.68rem;font-weight:700;color:var(--gold);">' + media + '</td></tr>';
+  }).join('');
+
+  return '<div class="mtab-wrap"><table class="mtab">' + thead + tbody + '</table></div>'
+    + '<div class="chart-hint">O número é o dia do mês em que a pessoa pagou (cor só reforça — mais clara no início do mês, mais escura no fim)</div>';
+}
+
+function montarGraficoPagamentosDias(pags) {
+  var ctx = document.getElementById('chart-pag-dias');
+  if (!ctx || typeof Chart === 'undefined') return;
+  var contagem = new Array(31).fill(0);
+  pags.forEach(function(p){ contagem[p.dia - 1]++; });
+  charts.pagDias = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: Array.from({length:31}, function(_,i){ return i+1; }),
+      datasets: [{ data: contagem, backgroundColor: '#c4396b', borderRadius: 4, maxBarThickness: 18 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { title: function(items){ return 'Dia ' + items[0].label; }, label: function(it){ return it.parsed.y + ' pagamento(s)'; } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 4 } },
+        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 9 } }, grid: { color: 'rgba(196,57,107,.08)' } }
+      }
+    }
+  });
 }
 
 function montarGraficos(dados, cat) {
