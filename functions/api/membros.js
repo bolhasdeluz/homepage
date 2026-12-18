@@ -96,6 +96,7 @@ export async function onRequest(context) {
   const config = await configObter(env.MENU_DATA);
   const membrosTodos = config.membrosTodos.slice();
   const membrosEntrada = Object.assign({}, config.membrosEntrada);
+  const membrosSaida = Object.assign({}, config.membrosSaida);
   const membrosIsentos = {};
 
   // completa com quem tem cargo de casa no cadastro de perfis e ainda não
@@ -140,13 +141,32 @@ export async function onRequest(context) {
         // Gerenciar Membros não serve pra nada
         if (membro && config.membrosEntrada[membro] === undefined) membrosEntrada[membro] = p.historia.data_entrada.slice(0, 7);
       });
+
+    // mesma ideia pra saída: perfil marcado como inativo, com data de saída
+    // registrada na ficha, conta pra Tesouraria a partir do mês SEGUINTE ao
+    // da saída (quem saiu dia 28/11 ainda contava em novembro — só deixa de
+    // contar em diante) — só preenche se a admin não tiver configurado nada
+    // na mão em Gerenciar Membros, mesma regra de prioridade da entrada.
+    // Esse cruzamento faltava antes: desativar o perfil não refletia na
+    // Tesouraria/Relatório Anual, que seguiam cobrando mensalidade de quem
+    // já tinha saído até alguém lembrar de editar Gerenciar Membros também.
+    perfis
+      .filter((p) => p && p.nome && p.ativo === false && p.historia && p.historia.data_saida)
+      .forEach((p) => {
+        const normalizado = vinculoNormalizar(p.nome);
+        const membro = membrosTodos.find((m) => normalizado.indexOf(vinculoNormalizar(m)) !== -1);
+        if (!membro || config.membrosSaida[membro] !== undefined) return;
+        const [ano, mes] = p.historia.data_saida.slice(0, 7).split('-').map(Number);
+        const proximoMes = new Date(ano, mes, 1); // mes (1-indexado) vira o mês seguinte em Date (0-indexado)
+        membrosSaida[membro] = proximoMes.getFullYear() + '-' + String(proximoMes.getMonth() + 1).padStart(2, '0');
+      });
   } catch (e) {
     // sem acesso ao cadastro de perfis agora — segue só com a lista configurada
   }
 
   const resultado = {
     membrosTodos,
-    membrosSaida: config.membrosSaida,
+    membrosSaida,
     membrosEntrada,
     membrosIsentos,
     membrosCargosPermitidos: MEMBROS_CARGOS_PERMITIDOS,
