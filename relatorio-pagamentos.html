@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="/assets/dados-auth.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#c4396b">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<title>Relatório de Pagamentos — Bolhas de Luz</title>
+<meta name="description" content="Quando as mensalidades costumam ser pagas, por período do mês e por pessoa.">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Playfair+Display:wght@600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" onerror="this.onerror=null;document.write('&lt;scr'+'ipt src=&quot;https://unpkg.com/chart.js@4.4.4/dist/chart.umd.js&quot;&gt;&lt;/scr'+'ipt&gt;');"></script>
+<style>
+:root {
+  --gold: #c4396b; --gold-light: #e8688a; --gold-dim: rgba(196,57,107,.08);
+  --bg: #fff5f7; --surface: #ffffff; --border: rgba(196,57,107,.15);
+  --text: #2a1a22; --text-dim: rgba(80,30,50,.5);
+  --red: #b84040; --green: #2a7a60;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: radial-gradient(ellipse at 50% 100%, rgba(196,57,107,.1) 0%, rgba(196,57,107,.04) 35%, transparent 65%),
+    radial-gradient(ellipse at 15% 90%, rgba(196,57,107,.07) 0%, transparent 50%), var(--bg);
+  background-attachment: fixed; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px;
+  min-height: 100vh; overflow-x: hidden; padding-bottom: 40px; padding-top: 34px;
+}
+html { overflow-x: hidden; }
+a { color: inherit; }
+
+/* ── MENU PADRÃO DO SITE — igual ao da Tesouraria/Relatório Anual ── */
+#menu-hint{position:fixed;top:0;left:0;right:0;z-index:550;display:flex;align-items:center;justify-content:center;
+  padding:10px 20px 11px;background:rgba(253,246,238,.96);border-bottom:1px solid var(--border);box-shadow:0 1px 8px rgba(196,90,30,.06);
+  backdrop-filter:blur(8px);transition:top .25s ease;display:none;}
+#menu-hint-btn{background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:9px;opacity:.85;transition:opacity .2s;padding:3px 4px;}
+#menu-hint-btn:hover,#menu-hint-btn:active{opacity:1}
+#menu-hint-label{font-family:'Cinzel',serif;font-size:.66rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);}
+#hint-arrow-svg{transition:transform .28s cubic-bezier(.4,0,.2,1)}
+#menu-hint-btn.open #hint-arrow-svg{transform:rotate(180deg)}
+
+#boas-vindas{display:none;position:fixed;top:0;left:0;right:0;z-index:551;background:rgba(253,246,238,.96);
+  border-bottom:1px solid var(--border);backdrop-filter:blur(8px);padding:5px 60px;box-shadow:0 1px 8px rgba(196,90,30,.06);}
+#boas-vindas-inner{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;max-width:700px;margin:0 auto;}
+#bv-emoji{font-size:.85rem}
+#bv-nome{font-family:'Cinzel',serif;font-size:.65rem;font-weight:600;letter-spacing:.06em;color:var(--text)}
+#user-logout-btn{background:none;border:1px solid var(--border);border-radius:14px;color:var(--text-dim);font-family:'Cinzel',serif;font-size:.58rem;letter-spacing:.06em;padding:3px 10px;cursor:pointer;margin-left:6px}
+#user-logout-btn:hover{border-color:var(--gold);color:var(--gold)}
+
+#drawer-overlay{display:none;position:fixed;inset:0;z-index:650;background:rgba(46,26,14,.4);backdrop-filter:blur(2px)}
+#drawer-overlay.open{display:block}
+#drawer{position:fixed;left:0;right:0;bottom:0;z-index:660;max-height:78vh;background:var(--bg);
+  border-top:1px solid var(--border);border-radius:18px 18px 0 0;box-shadow:0 -8px 32px rgba(46,26,14,.14);
+  transform:translateY(100%);transition:transform .34s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;}
+#drawer.open{transform:translateY(0)}
+.drawer-handle{display:flex;align-items:center;justify-content:center;padding:10px 0 4px;cursor:pointer;flex-shrink:0}
+.drawer-handle-pill{width:32px;height:3px;border-radius:3px;background:rgba(196,90,30,.18)}
+.drawer-header{padding:6px 20px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.drawer-logo{font-family:'Cinzel',serif;font-size:.82rem;font-weight:700;color:var(--gold);letter-spacing:.1em}
+.drawer-close{background:none;border:none;font-size:1.4rem;color:var(--text-dim);line-height:1;padding:2px 6px}
+.drawer-close:hover{color:var(--gold)}
+.drawer-body-scroll{overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+.drawer-section{padding:14px 16px 4px}
+.drawer-section-label{font-family:'Cinzel',serif;font-size:.54rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(196,90,30,.5);margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.drawer-section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+.drawer-footer{padding:14px 20px;border-top:1px solid var(--border);font-family:'Crimson Pro',serif;font-size:.78rem;color:var(--text-dim);font-style:italic;text-align:center;flex-shrink:0}
+.drawer-submenu{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:0 0 14px;}
+@media(min-width:420px){.drawer-submenu{grid-template-columns:repeat(4,1fr)}}
+.drawer-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  padding:14px 8px 12px;background:rgba(255,255,255,.6);border:1px solid rgba(196,90,30,.1);
+  border-radius:12px;cursor:pointer;transition:all .18s;text-align:center;position:relative;min-height:76px;}
+.drawer-card:hover{background:#fff;border-color:rgba(196,57,107,.28);box-shadow:0 4px 14px rgba(196,57,107,.12);transform:translateY(-2px);}
+.drawer-card-icon{font-size:1.55rem;line-height:1}
+.drawer-card-name{font-family:'Cinzel',serif;font-size:.66rem;font-weight:600;letter-spacing:.02em;color:var(--text);line-height:1.25;}
+.drawer-card-dot-corner{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:rgba(196,90,30,.22)}
+.drawer-card-dot-corner.mem{background:var(--gold)}
+
+/* ── HEADER ── */
+.header { background: linear-gradient(135deg, var(--gold), var(--gold-light)); box-shadow: 0 2px 20px rgba(180,60,90,.25);
+  padding: 18px 20px 16px; }
+.header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.header-title { font-family: 'Playfair Display', serif; font-size: 1.15rem; font-weight: 600; color: #fff; }
+.header-sub { font-family: 'DM Sans', sans-serif; font-size: .72rem; color: rgba(255,255,255,.78); }
+.header-voltar { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); border-radius: 20px; color: #fff;
+  font-family: 'DM Sans', sans-serif; font-size: .7rem; padding: 5px 13px; text-decoration: none; white-space: nowrap; }
+.header-toggle { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.28); border-radius: 20px; color: rgba(255,255,255,.9);
+  font-family: 'DM Sans', sans-serif; font-size: .7rem; padding: 5px 11px; cursor: pointer; white-space: nowrap; }
+
+.ano-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.ano-btn { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3); border-radius: 20px; color: #fff;
+  font-family: 'Cinzel', serif; font-size: .68rem; letter-spacing: .05em; font-weight: 700; padding: 6px 14px; cursor: pointer; }
+.ano-btn.active { background: #fff; color: var(--gold); }
+
+.wrap { max-width: 720px; margin: 0 auto; padding: 18px 14px 0; }
+
+/* ── LOGIN / LOADING ── */
+.bl-overlay{display:none;position:fixed;inset:0;background:rgba(40,10,20,.55);backdrop-filter:blur(4px);z-index:500;align-items:center;justify-content:center;padding:20px}
+.bl-overlay.open{display:flex}
+.bl-modal{background:#fff;border:1px solid var(--border);border-top:3px solid var(--gold);border-radius:12px;box-shadow:0 8px 40px rgba(196,57,107,.15);padding:36px 32px;width:100%;max-width:360px;position:relative}
+.bl-modal-title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:600;color:var(--text);margin-bottom:4px}
+.bl-modal-sub{font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--text-dim);font-style:italic;margin-bottom:24px}
+.bl-modal-footer{font-family:'DM Sans',sans-serif;font-size:.72rem;color:var(--text-dim);text-align:center;margin-top:16px}
+.bl-btn-rosa{background:var(--gold);border:none;border-radius:6px;color:#fff;font-family:'Cinzel',serif;font-size:11px;letter-spacing:.08em;font-weight:700;padding:11px 24px;transition:all .2s;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:10px}
+
+.carregando-tela { text-align: center; padding: 60px 20px; font-family: 'Crimson Pro', serif; font-style: italic; color: var(--text-dim); }
+
+/* ── SECTIONS ── */
+.sec-title { font-family: 'Cinzel', serif; font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--text-dim); margin: 22px 0 10px; }
+.chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px;
+  box-shadow: 0 2px 10px rgba(180,60,90,.06); }
+.chart-wrap { position: relative; height: 220px; }
+.chart-hint { font-family: 'DM Sans', sans-serif; font-size: .64rem; color: var(--text-dim); text-align: center; margin-top: 8px; }
+.chart-erro { text-align: center; padding: 30px 10px; font-family: 'Crimson Pro', serif; font-style: italic; color: var(--text-dim); }
+
+/* ── PERÍODO DO MÊS (3 tiles) ── */
+.periodo-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 14px; }
+.periodo-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 10px; text-align: center;
+  box-shadow: 0 2px 10px rgba(180,60,90,.06); }
+.periodo-label { font-family: 'Cinzel', serif; font-size: .56rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 4px; }
+.periodo-valor { font-family: 'Playfair Display', serif; font-size: 1.3rem; font-weight: 600; color: var(--gold); }
+.periodo-sub { font-family: 'DM Sans', sans-serif; font-size: .62rem; color: var(--text-dim); margin-top: 2px; }
+.periodo-card.destaque { border-color: rgba(196,57,107,.4); box-shadow: 0 2px 14px rgba(196,57,107,.16); }
+
+/* ── HEATMAP POR PESSOA ── */
+.heat-wrap { overflow-x: auto; }
+.heat-table { width: 100%; border-collapse: collapse; min-width: 480px; }
+.heat-table th { font-family: 'Cinzel', serif; font-size: .54rem; letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim);
+  text-align: center; padding: 4px 3px; border-bottom: 1.5px solid var(--border); white-space: nowrap; }
+.heat-table th:first-child { text-align: left; padding-left: 2px; }
+.heat-nome { font-family: 'Crimson Pro', serif; font-size: .78rem; color: var(--text); white-space: nowrap; padding: 4px 8px 4px 2px; border-bottom: 1px solid rgba(196,57,107,.07); }
+.heat-cel { text-align: center; font-family: 'DM Sans', sans-serif; font-size: .7rem; font-weight: 600; padding: 5px 3px; border-bottom: 1px solid rgba(196,57,107,.07); border-radius: 4px; }
+.heat-cel.vazio { color: var(--text-dim); font-weight: 400; font-style: italic; }
+.heat-media { text-align: center; font-family: 'Cinzel', serif; font-size: .68rem; font-weight: 700; color: var(--gold); border-bottom: 1px solid rgba(196,57,107,.07); white-space: nowrap; }
+.heat-legenda { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-family: 'DM Sans', sans-serif; font-size: .64rem; color: var(--text-dim); }
+.heat-legenda-barra { flex: 1; max-width: 160px; height: 8px; border-radius: 4px; background: linear-gradient(to right, rgba(196,57,107,.14), rgba(196,57,107,.82)); }
+
+.selector-wrap { margin-bottom: 10px; }
+.selector-wrap select { font-family: 'Cinzel', serif; font-size: .64rem; letter-spacing: .04em; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+
+.rodape { margin-top: 30px; text-align: center; font-size: .78rem; color: var(--text-dim); padding: 0 14px; }
+.rodape a { color: var(--gold); }
+
+.empty-ano { text-align: center; padding: 40px 16px; font-family: 'Crimson Pro', serif; font-style: italic; color: var(--text-dim); }
+</style>
+</head>
+<body>
+
+<!-- HINT DE MENU — fixo no topo, abaixo da barra de boas-vindas -->
+<div id="menu-hint">
+  <button id="menu-hint-btn" onclick="toggleDrawer()">
+    <span id="menu-hint-label">Ferramentas</span>
+    <svg width="16" height="10" viewBox="0 0 20 12" fill="none" id="hint-arrow-svg"><path d="M1 1l9 9 9-9" stroke="var(--gold)" stroke-width="1.5" stroke-linecap="round"/></svg>
+  </button>
+</div>
+
+<!-- DRAWER OVERLAY -->
+<div id="drawer-overlay" onclick="closeDrawer()"></div>
+
+<!-- GAVETÃO DE FERRAMENTAS -->
+<div id="drawer">
+  <div class="drawer-handle" onclick="closeDrawer()">
+    <div class="drawer-handle-pill"></div>
+  </div>
+  <div class="drawer-header">
+    <div>
+      <span class="drawer-logo">Bolhas de Luz</span>
+      <div style="font-family:'Crimson Pro',Georgia,serif;font-size:.72rem;color:var(--text-dim);font-style:italic;margin-top:1px;">Ferramentas</div>
+    </div>
+    <button class="drawer-close" onclick="closeDrawer()">×</button>
+  </div>
+  <div style="padding:2px 16px 10px">
+    <input type="text" id="drawer-busca" placeholder="🔍 Buscar uma ferramenta…"
+      oninput="drawerFiltrar(this.value)"
+      style="width:100%;background:rgba(255,255,255,.7);border:1px solid var(--border);border-radius:20px;padding:9px 16px;font-family:'Crimson Pro',serif;font-size:.85rem;color:var(--text);outline:none;transition:border-color .2s;">
+  </div>
+  <div class="drawer-body-scroll">
+    <div id="drawer-body"></div>
+  </div>
+  <div class="drawer-footer">Terreiro Bolhas de Luz · Porto Alegre, RS</div>
+</div>
+
+<!-- BOAS-VINDAS / LOGIN NO TOPO -->
+<div id="boas-vindas">
+  <div id="boas-vindas-inner">
+    <div id="bv-logged" style="display:none;align-items:center;gap:7px;flex-wrap:wrap">
+      <img id="user-avatar" src="" alt="" style="display:none;width:22px;height:22px;border-radius:50%;object-fit:cover;border:1px solid rgba(196,57,107,.3);flex-shrink:0">
+      <span id="bv-emoji"></span>
+      <span id="bv-nome"></span>
+      <button id="user-logout-btn" onclick="logoutGoogle()">Sair</button>
+    </div>
+    <div id="bv-guest" style="display:flex;align-items:center;gap:9px">
+      <span style="font-family:'Crimson Pro',Georgia,serif;font-size:.78rem;color:var(--text-dim);font-style:italic">✦ Área das Filhas</span>
+      <button class="bl-btn-rosa" style="padding:5px 15px;font-size:.6rem;letter-spacing:.06em;width:auto" onclick="openLogin()">Entrar</button>
+    </div>
+  </div>
+</div>
+<script>
+document.getElementById('boas-vindas').style.display = 'block';
+</script>
+
+<!-- LOGIN -->
+<div id="login-overlay" class="bl-overlay" onclick="if(event.target===this)fecharLoginOverlay()">
+  <div class="bl-modal">
+    <div class="bl-modal-title">Área Interna</div>
+    <div class="bl-modal-sub">Relatório de pagamentos — exclusivo pra quem tem acesso à Tesouraria</div>
+    <button class="bl-btn-rosa" onclick="window.loginGoogle && window.loginGoogle()">
+      <svg width="18" height="18" viewBox="0 0 48 48" style="flex-shrink:0"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.2l6.7-6.7C35.8 2.5 30.2 0 24 0 14.7 0 6.8 5.5 3 13.5l7.8 6C12.7 13.4 17.9 9.5 24 9.5z"/><path fill="#4A90D9" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 6.9-10 6.9-17z"/><path fill="#FBBC05" d="M10.8 28.5A14.8 14.8 0 0 1 9.5 24c0-1.6.3-3.1.7-4.5L2.4 13.5A23.9 23.9 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l8.3-6.3z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.5-5.8c-2 1.4-4.7 2.2-7.7 2.2-6.1 0-11.3-4-13.2-9.4l-7.8 6C6.8 42.5 14.7 48 24 48z"/></svg>
+      Entrar com Google
+    </button>
+    <p class="bl-modal-footer">Após entrar, aguarde aprovação da Mãe da Casa, se ainda não tiver acesso.</p>
+  </div>
+</div>
+
+<div id="tela-carregando" class="carregando-tela">🕯️ Carregando...</div>
+
+<div id="app" style="display:none;">
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="header-title">📅 Relatório de Pagamentos</div>
+        <div class="header-sub">Terreiro Bolhas de Luz · Tesouraria</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="header-toggle" id="btn-toggle-nomes-rp" onclick="toggleNomesRP()">🙈 Ocultar nomes</button>
+        <a class="header-voltar" href="/tesouraria">← Tesouraria</a>
+      </div>
+    </div>
+    <div class="ano-bar" id="ano-bar"></div>
+  </div>
+
+  <div class="wrap" id="conteudo">
+    <!-- preenchido via JS -->
+  </div>
+
+  <div class="rodape">
+    Terreiro Bolhas de Luz<br>
+    Porto Alegre, RS · Umbanda &amp; Quimbanda<br>
+    <a href="/">bolhasdeluz.ong.br</a>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// Relatório de Pagamentos — quando as mensalidades costumam entrar.
+// Usa os mesmos lançamentos da Tesouraria (via /api/dados?chave=lancamentos,
+// leitura protegida por login real — ver /assets/dados-auth.js), sem
+// nenhuma escrita: é um relatório, só lê.
+// ══════════════════════════════════════════════════════════════════
+
+var MESES_NOMES_FULL = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+var MESES_LABEL_CURTO = MESES_NOMES_FULL.map(function(m){ return m.slice(0,3); });
+var lancamentos = [];
+var anoAtivo = 'todos';
+var charts = {};
+
+function fmtData(d) { if (!d) return ''; var p = d.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+
+// ── Ocultar nomes — mesma chave de localStorage que Tesouraria/Relatório
+// Anual usam, então o estado é compartilhado automaticamente entre as 3 ──
+function blNomesOcultos() { return localStorage.getItem('bl-ocultar-nomes') === '1'; }
+function nomePessoa(nome) { return blNomesOcultos() ? '🙈 oculto' : nome; }
+function toggleNomesRP() {
+  localStorage.setItem('bl-ocultar-nomes', blNomesOcultos() ? '0' : '1');
+  atualizarBotaoNomesRP();
+  renderRelatorio();
+}
+function atualizarBotaoNomesRP() {
+  var btn = document.getElementById('btn-toggle-nomes-rp');
+  if (btn) btn.textContent = blNomesOcultos() ? '👁 Mostrar nomes' : '🙈 Ocultar nomes';
+}
+
+// ── Extrai os pagamentos de mensalidade (mesmo critério usado em toda a
+// Tesouraria: entrada, com membro, que não é "extra") e o dia do mês que
+// cada um caiu ───────────────────────────────────────────────────────
+function pagamentosMensalidade() {
+  var out = [];
+  lancamentos.forEach(function(l) {
+    if (l.tipo !== 'entrada' || !l.membro || l.subTipo === 'extra' || !l.data) return;
+    var dia = parseInt(l.data.slice(8, 10), 10);
+    if (!(dia >= 1 && dia <= 31)) return;
+    var mes = l.competencia || l.data.slice(0, 7);
+    out.push({ membro: l.membro, data: l.data, dia: dia, mes: mes, valor: l.valor });
+  });
+  return out;
+}
+
+function anosDisponiveisPagamentos() {
+  var anos = {};
+  pagamentosMensalidade().forEach(function(p){ anos[p.mes.slice(0,4)] = true; });
+  anos[new Date().getFullYear()] = true;
+  return Object.keys(anos).sort().reverse();
+}
+
+function irParaAno(ano) {
+  anoAtivo = ano;
+  var params = new URLSearchParams(window.location.search);
+  params.set('ano', ano);
+  history.replaceState(null, '', window.location.pathname + '?' + params.toString());
+  renderRelatorio();
+}
+window.irParaAno = irParaAno;
+
+function escolherAnoInicial() {
+  var params = new URLSearchParams(window.location.search);
+  var anoUrl = params.get('ano');
+  if (anoUrl === 'todos') return 'todos';
+  var anos = anosDisponiveisPagamentos();
+  if (anoUrl && anos.indexOf(anoUrl) !== -1) return anoUrl;
+  return 'todos';
+}
+
+function pagamentosDoEscopo() {
+  var pags = pagamentosMensalidade();
+  if (anoAtivo === 'todos') return pags;
+  return pags.filter(function(p){ return p.mes.slice(0,4) === anoAtivo; });
+}
+
+// ── Cor sequencial (um hue só, rosa da casa, claro→escuro pelo dia do mês)
+function corDia(dia) {
+  var alpha = .14 + (dia - 1) / 30 * .68;
+  return 'rgba(196,57,107,' + alpha.toFixed(2) + ')';
+}
+function corTextoDia(dia) { return dia > 20 ? '#fff' : '#2a1a22'; }
+
+function destruirGraficos() {
+  Object.keys(charts).forEach(function(k){ if (charts[k]) charts[k].destroy(); });
+  charts = {};
+}
+
+function renderAnoBar() {
+  var anos = anosDisponiveisPagamentos();
+  var html = '<button class="ano-btn' + (anoAtivo === 'todos' ? ' active' : '') + '" onclick="irParaAno(\'todos\')">Todos</button>';
+  html += anos.map(function(a){
+    return '<button class="ano-btn' + (anoAtivo === a ? ' active' : '') + '" onclick="irParaAno(\'' + a + '\')">' + a + '</button>';
+  }).join('');
+  document.getElementById('ano-bar').innerHTML = html;
+}
+
+function renderRelatorio() {
+  destruirGraficos();
+  renderAnoBar();
+  var pags = pagamentosDoEscopo();
+  var el = document.getElementById('conteudo');
+
+  if (!pags.length) {
+    el.innerHTML = '<div class="empty-ano">Nenhum pagamento de mensalidade registrado' + (anoAtivo === 'todos' ? '' : (' em ' + anoAtivo)) + ' ainda.</div>';
+    return;
+  }
+
+  var total = pags.length;
+  var inicio = pags.filter(function(p){ return p.dia <= 10; }).length;
+  var meio = pags.filter(function(p){ return p.dia >= 11 && p.dia <= 20; }).length;
+  var fim = pags.filter(function(p){ return p.dia >= 21; }).length;
+  var pct = function(n){ return Math.round(n / total * 100); };
+  var maior = Math.max(inicio, meio, fim);
+
+  el.innerHTML =
+    '<div class="sec-title">Período do mês que mais recebe mensalidade</div>'
+    + '<div class="periodo-grid">'
+    +   '<div class="periodo-card' + (inicio === maior ? ' destaque' : '') + '"><div class="periodo-label">Início (1–10)</div><div class="periodo-valor">' + pct(inicio) + '%</div><div class="periodo-sub">' + inicio + ' pagamento(s)</div></div>'
+    +   '<div class="periodo-card' + (meio === maior ? ' destaque' : '') + '"><div class="periodo-label">Meio (11–20)</div><div class="periodo-valor">' + pct(meio) + '%</div><div class="periodo-sub">' + meio + ' pagamento(s)</div></div>'
+    +   '<div class="periodo-card' + (fim === maior ? ' destaque' : '') + '"><div class="periodo-label">Fim (21–31)</div><div class="periodo-valor">' + pct(fim) + '%</div><div class="periodo-sub">' + fim + ' pagamento(s)</div></div>'
+    + '</div>'
+
+    + '<div class="chart-card">'
+    +   '<div class="sec-title" style="margin-top:0">Pagamentos por dia do mês</div>'
+    +   '<div class="chart-wrap"><canvas id="chart-dias"></canvas></div>'
+    +   '<div class="chart-hint">Cada barra é um dia do mês (1 a 31) · ' + total + ' pagamento(s) no total' + (anoAtivo === 'todos' ? '' : (' em ' + anoAtivo)) + '</div>'
+    + '</div>'
+
+    + '<div class="sec-title">Por pessoa, em cada mês</div>'
+    + '<div class="chart-card">'
+    +   montarHeatmapHTML(pags)
+    + '</div>';
+
+  montarGraficoDias(pags);
+}
+
+function montarGraficoDias(pags) {
+  var contagem = new Array(31).fill(0);
+  pags.forEach(function(p){ contagem[p.dia - 1]++; });
+  var ctx = document.getElementById('chart-dias');
+  if (!ctx || typeof Chart === 'undefined') return;
+  charts.dias = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: Array.from({length:31}, function(_,i){ return i+1; }),
+      datasets: [{ data: contagem, backgroundColor: '#c4396b', borderRadius: 4, maxBarThickness: 18 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { title: function(items){ return 'Dia ' + items[0].label; }, label: function(it){ return it.parsed.y + ' pagamento(s)'; } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 9 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 4 } },
+        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 9 } }, grid: { color: 'rgba(196,57,107,.08)' } }
+      }
+    }
+  });
+}
+
+// ── Heatmap pessoa × mês — monta como tabela HTML (não Chart.js): cada
+// célula já mostra o número (dia pago), a cor só reforça — funciona como a
+// própria "versão em tabela" do gráfico, sem precisar de nada à parte ──
+function montarHeatmapHTML(pags) {
+  var porMembro = {};
+  pags.forEach(function(p){
+    if (!porMembro[p.membro]) porMembro[p.membro] = {};
+    // se tiver mais de um pagamento no mesmo mês pro mesmo membro, fica o
+    // último encontrado — caso raro, não muda o retrato geral do relatório
+    porMembro[p.membro][p.mes] = p;
+  });
+
+  var mesesPresentes = {};
+  pags.forEach(function(p){ mesesPresentes[p.mes] = true; });
+  var mesesOrdenados = Object.keys(mesesPresentes).sort();
+  var mesmoAno = mesesOrdenados.every(function(m){ return m.slice(0,4) === mesesOrdenados[0].slice(0,4); });
+  var labelMes = function(m) {
+    var ano = m.slice(0,4), mes = parseInt(m.slice(5,7),10) - 1;
+    return mesmoAno ? MESES_LABEL_CURTO[mes] : (MESES_LABEL_CURTO[mes] + '/' + ano.slice(2));
+  };
+
+  function mediaDia(mesesObj) {
+    var dias = Object.keys(mesesObj).map(function(m){ return mesesObj[m].dia; });
+    return dias.reduce(function(a,b){ return a+b; }, 0) / dias.length;
+  }
+
+  var membros = Object.keys(porMembro).sort(function(a,b){ return mediaDia(porMembro[a]) - mediaDia(porMembro[b]); });
+
+  var thead = '<tr><th>Pessoa</th>' + mesesOrdenados.map(function(m){ return '<th>' + labelMes(m) + '</th>'; }).join('') + '<th>Média</th></tr>';
+
+  var tbody = membros.map(function(nome){
+    var dados = porMembro[nome];
+    var celulas = mesesOrdenados.map(function(m){
+      var p = dados[m];
+      if (!p) return '<td class="heat-cel vazio">—</td>';
+      return '<td class="heat-cel" style="background:' + corDia(p.dia) + ';color:' + corTextoDia(p.dia) + '" title="' + fmtData(p.data) + '">' + p.dia + '</td>';
+    }).join('');
+    var media = Math.round(mediaDia(dados));
+    return '<tr><td class="heat-nome">' + nomePessoa(nome) + '</td>' + celulas + '<td class="heat-media">' + media + '</td></tr>';
+  }).join('');
+
+  return '<div class="heat-wrap"><table class="heat-table"><thead>' + thead + '</thead><tbody>' + tbody + '</tbody></table></div>'
+    + '<div class="heat-legenda"><span>Dia 1</span><div class="heat-legenda-barra"></div><span>Dia 31</span></div>'
+    + '<div class="chart-hint">O número é o dia do mês em que a pessoa pagou (cor só reforça — mais clara no início do mês, mais escura no fim) · "Média" é a média dos dias no período selecionado</div>';
+}
+
+// ── CARREGAMENTO DE DADOS ────────────────────────────────────────
+function carregarDados() {
+  fetch('/api/dados?chave=lancamentos').then(function(r){ return r.json(); })
+    .then(function(dados){
+      lancamentos = Array.isArray(dados) ? dados : [];
+      anoAtivo = escolherAnoInicial();
+      document.getElementById('tela-carregando').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      atualizarBotaoNomesRP();
+      renderRelatorio();
+      fetch('/api/visita?pagina=relatorio-pagamentos', { method: 'POST' }).catch(function(){});
+    })
+    .catch(function(){
+      document.getElementById('tela-carregando').textContent = 'Não consegui carregar os dados agora — tenta de novo mais tarde.';
+    });
+}
+
+function fecharLoginOverlay() { document.getElementById('login-overlay').classList.remove('open'); }
+function openLogin() { document.getElementById('login-overlay').classList.add('open'); }
+
+// ── MENU PADRÃO DO SITE — gavetão de ferramentas + barra de boas-vindas,
+// portado do tesouraria.html/relatorio-anual.html (mesma API /api/menu) ──
+const BL_MENU_API = '/api/menu';
+const BL_ADMIN_EMAILS = ['bolhasdeluz@gmail.com', 'annagomes.bdl@gmail.com'];
+function blIsEmailAdmin(email) { return !!email && BL_ADMIN_EMAILS.includes(email); }
+let blMenuData = null;
+
+async function blLoadMenu() {
+  try {
+    const res = await fetch(BL_MENU_API);
+    if (!res.ok) throw new Error('KV indisponível');
+    blMenuData = await res.json();
+  } catch (e) {
+    blMenuData = null;
+  }
+  blRenderDrawer();
+}
+
+const BL_DRAWER_ICONES_PADRAO = {
+  inicio:'🏠', historia:'📜', sessoes:'📅', calendario:'📅', textos:'📖', blog:'✍️',
+  apoie:'💗', pontos:'🎵', lojas:'🛍️', tesouraria:'💰', filhas:'🌸',
+  regimento:'📋', compras:'🛒', estoque:'📦', manutencao:'🔧', resumo:'📋', orientacoes:'📢', admin:'⚙️'
+};
+function blDrawerIconeLabel(item) {
+  const label = item.label || '';
+  const m = label.match(/^(\p{Emoji_Presentation}|\p{Extended_Pictographic})️?\s*(.*)$/u);
+  if (m && m[2]) return { icone: m[1], texto: m[2] };
+  return { icone: BL_DRAWER_ICONES_PADRAO[item.id] || '✦', texto: label };
+}
+
+function blDrawerOnclick(item) {
+  if (item.id === 'sessoes' || item.id === 'calendario') {
+    return `onclick="location.href='index.html#pagina=calendario'"`;
+  }
+  if (item.type === 'internal') return `onclick="location.href='index.html'"`;
+  if (item.type === 'members') {
+    return window._blCurrentUser
+      ? `onclick="window.open('${item.url}','_self')"`
+      : `onclick="openLogin()"`;
+  }
+  return `onclick="window.open('${item.url}','_blank')"`;
+}
+
+function blDrawerTile(item) {
+  const { icone, texto } = blDrawerIconeLabel(item);
+  const desc = (item.desc || '').replace(/"/g, '&quot;');
+  const dot = item.type === 'members' ? '<span class="drawer-card-dot-corner mem"></span>' : '';
+  return `<button class="drawer-card" ${blDrawerOnclick(item)} title="${desc}">
+    ${dot}
+    <span class="drawer-card-icon">${icone}</span>
+    <span class="drawer-card-name">${texto}</span>
+  </button>`;
+}
+
+function blRenderDrawer() {
+  const body = document.getElementById('drawer-body');
+  if (!body) return;
+  if (!blMenuData) {
+    body.innerHTML = '<div style="padding:24px 20px;text-align:center;font-family:\'Crimson Pro\',serif;font-style:italic;color:var(--text-dim);font-size:.85rem">Não consegui carregar o menu agora.</div>';
+    return;
+  }
+  const logada = !!window._blCurrentUser;
+  const ehAdmin = logada && blIsEmailAdmin(window._blCurrentUser.email);
+  let grupoUsuario = 'publico';
+  if (ehAdmin) grupoUsuario = 'admin';
+  else if (logada) grupoUsuario = (window._blPerfilData || {}).grupo || 'visitante';
+
+  body.innerHTML = blMenuData.sections.map(sec => {
+    const visiveis = sec.items.filter(i => {
+      if (i.showMenu === false) return false;
+      if (i.adminOnly && grupoUsuario !== 'admin') return false;
+      if (grupoUsuario === 'admin') return true;
+      const grupos = i.grupos || ['publico','visitante','filhas','tamboreiro'];
+      return grupos.includes(grupoUsuario);
+    });
+    if (!visiveis.length) return '';
+    return `
+      <div class="drawer-section">
+        <div class="drawer-section-label">${sec.label}</div>
+        <div class="drawer-submenu">${visiveis.map(blDrawerTile).join('')}</div>
+      </div>`;
+  }).join('');
+}
+
+function blDrawerFiltrar(texto) {
+  const t = (texto || '').toLowerCase().trim();
+  document.querySelectorAll('#drawer-body .drawer-card').forEach(el => {
+    const nome = el.querySelector('.drawer-card-name')?.textContent.toLowerCase() || '';
+    el.style.display = !t || nome.includes(t) ? '' : 'none';
+  });
+  document.querySelectorAll('#drawer-body .drawer-section').forEach(sec => {
+    const temVisivel = [...sec.querySelectorAll('.drawer-card')].some(c => c.style.display !== 'none');
+    sec.style.display = temVisivel ? '' : 'none';
+  });
+}
+function drawerFiltrar(v) { blDrawerFiltrar(v); }
+
+function toggleDrawer() {
+  const d = document.getElementById('drawer'), o = document.getElementById('drawer-overlay'), btn = document.getElementById('menu-hint-btn');
+  const open = d.classList.contains('open');
+  if (!open && !blMenuData) blLoadMenu();
+  d.classList.toggle('open', !open);
+  o.classList.toggle('open', !open);
+  btn.classList.toggle('open', !open);
+}
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawer-overlay').classList.remove('open');
+  document.getElementById('menu-hint-btn').classList.remove('open');
+}
+
+function blAtualizarVisibilidadeMenuHint() {
+  const hint = document.getElementById('menu-hint');
+  if (!hint) return;
+  const logada = !!window._blCurrentUser;
+  hint.style.display = logada ? 'flex' : 'none';
+  if (!logada) closeDrawer();
+}
+
+function blAjustarTopoFixo() {
+  blAtualizarVisibilidadeMenuHint();
+  requestAnimationFrame(() => {
+    const banner = document.getElementById('boas-vindas');
+    const hint = document.getElementById('menu-hint');
+    if (!banner || !hint) return;
+    const visivel = banner.style.display !== 'none' && getComputedStyle(banner).display !== 'none';
+    const alturaBanner = visivel ? banner.offsetHeight : 0;
+    hint.style.top = alturaBanner + 'px';
+    const alturaTotal = alturaBanner + (hint.style.display === 'none' ? 0 : hint.offsetHeight);
+    document.body.style.paddingTop = alturaTotal + 'px';
+  });
+}
+window.addEventListener('resize', blAjustarTopoFixo);
+window.addEventListener('load', blAjustarTopoFixo);
+
+function blAtualizarBoasVindas() {
+  const banner = document.getElementById('boas-vindas');
+  const logged = document.getElementById('bv-logged');
+  const guest = document.getElementById('bv-guest');
+  const user = window._blCurrentUser;
+  if (!user) {
+    logged.style.display = 'none'; guest.style.display = 'flex';
+    banner.style.display = 'block';
+    blAjustarTopoFixo();
+    return;
+  }
+  guest.style.display = 'none'; logged.style.display = 'flex';
+  const perfil = window._blPerfilData || {};
+  const nomeCompleto = perfil.nome || user.displayName || '';
+  document.getElementById('bv-emoji').textContent = perfil.emoji || '✦';
+  document.getElementById('bv-nome').textContent = nomeCompleto.split(' ')[0] || '';
+  const avatar = document.getElementById('user-avatar');
+  if (avatar) { avatar.src = user.photoURL || ''; avatar.style.display = user.photoURL ? 'block' : 'none'; }
+  banner.style.display = 'block';
+  blAjustarTopoFixo();
+}
+
+blLoadMenu();
+
+// ── PONTO DE ENTRADA — chamado pelo módulo Firebase quando o estado de
+// login for confirmado (ver <script type="module"> no fim do arquivo) ──
+window._rpAoConfirmarLogin = function(logado) {
+  if (logado) {
+    document.getElementById('login-overlay').classList.remove('open');
+    carregarDados();
+  } else {
+    document.getElementById('tela-carregando').style.display = 'none';
+    document.getElementById('login-overlay').classList.add('open');
+  }
+};
+</script>
+
+<!-- FIREBASE — login, mesmo projeto/config que o resto do site -->
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+
+const FIREBASE_CONFIG_PROD = {
+  apiKey: "AIzaSyDZ_vFMHZ7t7nyJWJPRfD280VZzagqY5Ws",
+  authDomain: "terreiro-bolhas-de-luz.firebaseapp.com",
+  projectId: "terreiro-bolhas-de-luz",
+  storageBucket: "terreiro-bolhas-de-luz.firebasestorage.app",
+  messagingSenderId: "179602931861",
+  appId: "1:179602931861:web:5cf336e9077334cee05b9c",
+  measurementId: "G-6Z1WED2GB1"
+};
+// ambiente de teste: usado automaticamente quando o site roda num domínio
+// de preview do Cloudflare Pages (*.pages.dev), nunca no domínio de produção
+const FIREBASE_CONFIG_STAGING = {
+  apiKey: "AIzaSyC4AXyBIhLYWQvOl83T1QP3hBa_UfFqll4",
+  authDomain: "terreiro-bolhas-de-luz-staging.firebaseapp.com",
+  projectId: "terreiro-bolhas-de-luz-staging",
+  storageBucket: "terreiro-bolhas-de-luz-staging.firebasestorage.app",
+  messagingSenderId: "637002081841",
+  appId: "1:637002081841:web:fc208a3273286d9d8c1710"
+};
+const firebaseConfig = location.hostname.endsWith('.pages.dev') ? FIREBASE_CONFIG_STAGING : FIREBASE_CONFIG_PROD;
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+async function blCarregarPerfil(email) {
+  try {
+    const res = await fetch(`/api/perfil?${new URLSearchParams({ email })}`);
+    window._blPerfilData = await res.json();
+  } catch (e) { window._blPerfilData = {}; }
+}
+
+window.loginGoogle = async function () {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { console.warn('login google:', e); }
+};
+window.logoutGoogle = function () { signOut(auth); };
+
+// ID token do Firebase em cache, pra mandar nas chamadas de API administrativa
+let _adminIdTokenCache = '';
+async function _atualizarAdminIdToken() {
+  try {
+    const user = window._blCurrentUser;
+    _adminIdTokenCache = (user && typeof user.getIdToken === 'function') ? await user.getIdToken() : '';
+  } catch (e) { console.warn('_atualizarAdminIdToken:', e); _adminIdTokenCache = ''; }
+}
+window._atualizarAdminIdToken = _atualizarAdminIdToken;
+setInterval(_atualizarAdminIdToken, 50 * 60 * 1000);
+function cabecalhosAdmin(extra) {
+  const h = Object.assign({}, extra || {});
+  if (_adminIdTokenCache) h['Authorization'] = 'Bearer ' + _adminIdTokenCache;
+  return h;
+}
+window.cabecalhosAdmin = cabecalhosAdmin;
+
+onAuthStateChanged(auth, async (user) => {
+  // leitura protegida da Tesouraria (ver /assets/dados-auth.js)
+  window._blTokenParaDados = () => (auth.currentUser ? auth.currentUser.getIdToken() : '');
+  window._blAuthDadosPronto?.();
+  window._blCurrentUser = user;
+  await _atualizarAdminIdToken();
+  if (user) await blCarregarPerfil(user.email);
+  else window._blPerfilData = {};
+  window.blAtualizarBoasVindas?.();
+  if (typeof blRenderDrawer === 'function') blRenderDrawer();
+  window._rpAoConfirmarLogin(!!user);
+});
+</script>
+
+</body>
+</html>
