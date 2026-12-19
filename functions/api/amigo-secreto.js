@@ -41,9 +41,15 @@ export async function onRequest(context) {
     const participantes = await obterParticipantes(KV);
     const sorteio = await obterSorteio(KV);
     const doAmigoSecreto = participantes.filter(p => p.amigoSecreto);
+    // pro público, só o nome (lista de "quem confirmou presença"); pra admin
+    // (mesmo Authorization: Bearer já usado no sortear/resetar), a ficha
+    // completa de cada um — é aqui que a admin vê quem marcou o quê e o
+    // e-mail de cada pessoa
+    const admin = await ehAdmin(request, env);
     return json({
-      // nunca expõe e-mail no público — só o nome, pra lista de "quem confirmou presença"
-      participantes: participantes.map(p => ({ nome: p.nome })),
+      participantes: participantes.map(p => admin
+        ? { nome: p.nome, email: p.email, amigoSecreto: !!p.amigoSecreto, valorSugerido: p.valorSugerido, karaoke: !!p.karaoke }
+        : { nome: p.nome }),
       total: participantes.length,
       totalAmigoSecreto: doAmigoSecreto.length,
       totalKaraoke: participantes.filter(p => p.karaoke).length,
