@@ -1,0 +1,118 @@
+// Cloudflare Pages Function: /api/amigo-secreto
+//
+// Inscrição aberta (sem login — qualquer um com o link se cadastra com nome
+// e e-mail), sorteio e reset protegidos por admin (mesmo ehAdmin usado no
+// resto do site). O sorteio manda, por e-mail (Resend), quem cada pessoa
+// tirou — o botão "pedir sugestão de presente" dentro desse e-mail é tratado
+// em /api/amigo-secreto-pedir.js (link direto, sem precisar logar).
+
+import { ehAdmin } from '../_lib/admin-auth.js';
+import {
+  CHAVE_PARTICIPANTES, CHAVE_SORTEIO,
+  obterParticipantes, obterSorteio,
+  validarEmail, gerarId, gerarToken,
+  enviarEmail, emailRevelacao, sortearCiclo,
+} from '../_lib/amigo-secreto.js';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Password, Authorization',
+  'Content-Type': 'application/json',
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: CORS });
+}
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  const KV = env.MENU_DATA;
+  if (!KV) return json({ error: 'KV não configurado.' }, 500);
+
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+
+  if (request.method === 'GET') {
+    const participantes = await obterParticipantes(KV);
+    const sorteio = await obterSorteio(KV);
+    return json({
+      // nunca expõe e-mail no público — só o nome, pra lista de "quem já topou"
+      participantes: participantes.map(p => ({ nome: p.nome })),
+      total: participantes.length,
+      sorteado: !!(sorteio && sorteio.feito),
+      sorteadoEm: sorteio?.em || null,
+    });
+  }
+
+  if (request.method !== 'POST') {
+    return json({ error: 'Método não suportado' }, 405);
+  }
+
+  let body;
+  try { body = await request.json(); }
+  catch (e) { return json({ error: 'JSON inválido' }, 400); }
+
+  const acao = body.acao;
+
+  if (acao === 'inscrever') {
+    const nome = String(body.nome || '').trim().slice(0, 60);
+    const email = String(body.email || '').trim().toLowerCase().slice(0, 120);
+    if (!nome || !email || !validarEmail(email)) {
+      return json({ error: 'Preenche nome e e-mail certinho.' }, 400);
+    }
+    const sorteio = await obterSorteio(KV);
+    if (sorteio && sorteio.feito) {
+      return json({ error: 'O sorteio já foi feito — não dá mais pra se inscrever.' }, 409);
+    }
+    const participantes = await obterParticipantes(KV);
+    if (participantes.some(p => p.email === email)) {
+      return json({ error: 'Esse e-mail já tá inscrito!' }, 409);
+    }
+    participantes.push({ id: gerarId(), nome, email, criadoEm: Date.now() });
+    await KV.put(CHAVE_PARTICIPANTES, JSON.stringify(participantes));
+    return json({ ok: true, total: participantes.length });
+  }
+
+  if (acao === 'sortear') {
+    if (!(await ehAdmin(request, env))) return json({ error: 'Não autorizado' }, 401);
+
+    const participantes = await obterParticipantes(KV);
+    if (participantes.length < 3) {
+      return json({ error: 'Precisa de pelo menos 3 participantes pra sortear (com 2, cada um já sabe que tirou o outro — não tem graça).' }, 400);
+    }
+    const sorteioAnterior = await obterSorteio(KV);
+    if (sorteioAnterior && sorteioAnterior.feito) {
+      return json({ error: 'O sorteio já foi feito. Resete antes de sortear de novo.' }, 409);
+    }
+
+    const pares = sortearCiclo(participantes);
+    const atribuicoes = pares.map(({ de, para }) => ({
+      deId: de.id, paraId: para.id, token: gerarToken(), pedidoFeito: false, pedidoEm: null,
+    }));
+    const sorteio = { feito: true, em: Date.now(), atribuicoes };
+    await KV.put(CHAVE_SORTEIO, JSON.stringify(sorteio));
+
+    const origem = new URL(request.url).origin;
+    for (const a of atribuicoes) {
+      const de = participantes.find(p => p.id === a.deId);
+      const para = participantes.find(p => p.id === a.paraId);
+      if (!de || !para) continue;
+      const linkPedir = origem + '/api/amigo-secreto-pedir?token=' + a.token;
+      context.waitUntil(enviarEmail(env, {
+        to: de.email,
+        subject: '🎁 Seu Amigo Secreto saiu!',
+        html: emailRevelacao(de.nome, para.nome, linkPedir),
+      }));
+    }
+    return json({ ok: true, total: participantes.length });
+  }
+
+  if (acao === 'resetar') {
+    if (!(await ehAdmin(request, env))) return json({ error: 'Não autorizado' }, 401);
+    await KV.delete(CHAVE_PARTICIPANTES);
+    await KV.delete(CHAVE_SORTEIO);
+    return json({ ok: true });
+  }
+
+  return json({ error: 'Ação inválida' }, 400);
+}
