@@ -1,10 +1,14 @@
 // Cloudflare Pages Function: /api/amigo-secreto
 //
-// Inscrição aberta (sem login — qualquer um com o link se cadastra com nome
-// e e-mail), sorteio e reset protegidos por admin (mesmo ehAdmin usado no
-// resto do site). O sorteio manda, por e-mail (Resend), quem cada pessoa
-// tirou — o botão "pedir sugestão de presente" dentro desse e-mail é tratado
-// em /api/amigo-secreto-pedir.js (link direto, sem precisar logar).
+// Confirmação de presença na confraternização, aberta (sem login — qualquer
+// um com o link se cadastra com nome e e-mail). Cada pessoa escolhe também,
+// à parte, se entra no Amigo Secreto (com o valor que acha bom pro presente)
+// e se vai participar do karaokê (pro racha do aluguel do equipamento) — só
+// quem marcou Amigo Secreto entra no sorteio. Sorteio e reset protegidos por
+// admin (mesmo ehAdmin usado no resto do site). O sorteio manda, por e-mail
+// (Resend), quem cada pessoa tirou — o botão "pedir sugestão de presente"
+// dentro desse e-mail é tratado em /api/amigo-secreto-pedir.js (link direto,
+// sem precisar logar).
 
 import { ehAdmin } from '../_lib/admin-auth.js';
 import {
@@ -36,13 +40,16 @@ export async function onRequest(context) {
   if (request.method === 'GET') {
     const participantes = await obterParticipantes(KV);
     const sorteio = await obterSorteio(KV);
+    const doAmigoSecreto = participantes.filter(p => p.amigoSecreto);
     return json({
-      // nunca expõe e-mail no público — só o nome, pra lista de "quem já topou"
+      // nunca expõe e-mail no público — só o nome, pra lista de "quem confirmou presença"
       participantes: participantes.map(p => ({ nome: p.nome })),
       total: participantes.length,
+      totalAmigoSecreto: doAmigoSecreto.length,
+      totalKaraoke: participantes.filter(p => p.karaoke).length,
       sorteado: !!(sorteio && sorteio.feito),
       sorteadoEm: sorteio?.em || null,
-      valorMedio: valorMedioSugerido(participantes),
+      valorMedio: valorMedioSugerido(doAmigoSecreto),
     });
   }
 
@@ -59,32 +66,39 @@ export async function onRequest(context) {
   if (acao === 'inscrever') {
     const nome = String(body.nome || '').trim().slice(0, 60);
     const email = String(body.email || '').trim().toLowerCase().slice(0, 120);
-    const valorSugerido = Number(body.valorSugerido);
+    const amigoSecreto = !!body.amigoSecreto;
+    const karaoke = !!body.karaoke;
+    const valorSugerido = amigoSecreto ? Number(body.valorSugerido) : null;
     if (!nome || !email || !validarEmail(email)) {
       return json({ error: 'Preenche nome e e-mail certinho.' }, 400);
     }
-    if (!(valorSugerido > 0)) {
-      return json({ error: 'Coloca um valor de presente válido (maior que zero).' }, 400);
+    if (amigoSecreto && !(valorSugerido > 0)) {
+      return json({ error: 'Coloca um valor de presente válido (maior que zero) pro Amigo Secreto.' }, 400);
     }
     const sorteio = await obterSorteio(KV);
-    if (sorteio && sorteio.feito) {
-      return json({ error: 'O sorteio já foi feito — não dá mais pra se inscrever.' }, 409);
+    if (amigoSecreto && sorteio && sorteio.feito) {
+      return json({ error: 'O sorteio do Amigo Secreto já foi feito — você ainda pode confirmar presença, mas não entra mais nesse sorteio.' }, 409);
     }
     const participantes = await obterParticipantes(KV);
     if (participantes.some(p => p.email === email)) {
-      return json({ error: 'Esse e-mail já tá inscrito!' }, 409);
+      return json({ error: 'Esse e-mail já confirmou presença!' }, 409);
     }
-    participantes.push({ id: gerarId(), nome, email, valorSugerido, criadoEm: Date.now() });
+    participantes.push({ id: gerarId(), nome, email, amigoSecreto, valorSugerido, karaoke, criadoEm: Date.now() });
     await KV.put(CHAVE_PARTICIPANTES, JSON.stringify(participantes));
-    return json({ ok: true, total: participantes.length, valorMedio: valorMedioSugerido(participantes) });
+    return json({
+      ok: true,
+      total: participantes.length,
+      valorMedio: valorMedioSugerido(participantes.filter(p => p.amigoSecreto)),
+    });
   }
 
   if (acao === 'sortear') {
     if (!(await ehAdmin(request, env))) return json({ error: 'Não autorizado' }, 401);
 
-    const participantes = await obterParticipantes(KV);
+    const todos = await obterParticipantes(KV);
+    const participantes = todos.filter(p => p.amigoSecreto);
     if (participantes.length < 3) {
-      return json({ error: 'Precisa de pelo menos 3 participantes pra sortear (com 2, cada um já sabe que tirou o outro — não tem graça).' }, 400);
+      return json({ error: 'Precisa de pelo menos 3 pessoas no Amigo Secreto pra sortear (com 2, cada um já sabe que tirou o outro — não tem graça).' }, 400);
     }
     const sorteioAnterior = await obterSorteio(KV);
     if (sorteioAnterior && sorteioAnterior.feito) {
