@@ -75,8 +75,17 @@ export async function onRequest(context) {
     const amigoSecreto = !!body.amigoSecreto;
     const karaoke = !!body.karaoke;
     const valorSugerido = amigoSecreto ? Number(body.valorSugerido) : null;
-    if (!nome || !email || !validarEmail(email)) {
-      return json({ error: 'Preenche nome e e-mail certinho.' }, 400);
+    if (!nome) {
+      return json({ error: 'Preenche seu nome.' }, 400);
+    }
+    // e-mail só é obrigatório pra quem entra no Amigo Secreto (é por ele que
+    // a revelação do sorteio chega) — confirmar só presença/karaokê não
+    // precisa de e-mail nenhum
+    if (amigoSecreto && (!email || !validarEmail(email))) {
+      return json({ error: 'Pra entrar no Amigo Secreto, precisa de um e-mail válido.' }, 400);
+    }
+    if (email && !validarEmail(email)) {
+      return json({ error: 'Esse e-mail não parece válido.' }, 400);
     }
     if (amigoSecreto && !(valorSugerido > 0)) {
       return json({ error: 'Coloca um valor de presente válido (maior que zero) pro Amigo Secreto.' }, 400);
@@ -86,10 +95,10 @@ export async function onRequest(context) {
       return json({ error: 'O sorteio do Amigo Secreto já foi feito — você ainda pode confirmar presença, mas não entra mais nesse sorteio.' }, 409);
     }
     const participantes = await obterParticipantes(KV);
-    if (participantes.some(p => p.email === email)) {
+    if (email && participantes.some(p => p.email === email)) {
       return json({ error: 'Esse e-mail já confirmou presença!' }, 409);
     }
-    participantes.push({ id: gerarId(), nome, email, amigoSecreto, valorSugerido, karaoke, criadoEm: Date.now() });
+    participantes.push({ id: gerarId(), nome, email: email || null, amigoSecreto, valorSugerido, karaoke, criadoEm: Date.now() });
     await KV.put(CHAVE_PARTICIPANTES, JSON.stringify(participantes));
     return json({
       ok: true,
