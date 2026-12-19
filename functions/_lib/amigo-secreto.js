@@ -31,6 +31,19 @@ function escHtml(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+export function fmt(valor) {
+  return 'R$ ' + Number(valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// valor combinado do amigo secreto = média do que cada pessoa achou um bom
+// limite pra gastar no presente (campo valorSugerido, preenchido na
+// inscrição) — null quando ninguém preencheu nada ainda
+export function valorMedioSugerido(participantes) {
+  const valores = participantes.map(p => Number(p.valorSugerido)).filter(v => v > 0);
+  if (!valores.length) return null;
+  return valores.reduce((a, b) => a + b, 0) / valores.length;
+}
+
 // ── Envio via Resend — mesma conta/remetente já usado em cartinha-email.js.
 // replyTo (opcional) faz quem receber e responder o e-mail cair direto na
 // caixa de quem pediu, sem precisar revelar o nome dela no corpo do e-mail.
@@ -55,7 +68,10 @@ export async function enviarEmail(env, { to, subject, html, replyTo }) {
   }
 }
 
-export function emailRevelacao(nomeQuemTirou, nomeSorteado, linkPedir) {
+export function emailRevelacao(nomeQuemTirou, nomeSorteado, linkPedir, valorMedio) {
+  const linhaValor = valorMedio
+    ? `<p style="color:#2a1a22;font-size:14px;margin-bottom:18px;text-align:center">💰 Valor combinado pelo grupo: <b>${fmt(valorMedio)}</b> (média do que cada uma achou um bom limite)</p>`
+    : '';
   return `
     <div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;padding:24px;background:#fff5f7;border-radius:12px">
       <h2 style="font-family:Georgia,serif;color:#c4396b;margin-bottom:4px">🎁 Amigo Secreto — Bolhas de Luz</h2>
@@ -63,6 +79,7 @@ export function emailRevelacao(nomeQuemTirou, nomeSorteado, linkPedir) {
       <div style="padding:18px;background:#fff;border-radius:8px;border:1px solid rgba(196,57,107,.15);text-align:center;margin-bottom:18px">
         <span style="font-family:Georgia,serif;font-size:1.3rem;font-weight:700;color:#c4396b">${escHtml(nomeSorteado)}</span>
       </div>
+      ${linhaValor}
       <p style="color:#8a6070;font-size:13px;margin-bottom:22px">Psiu — é segredo! Não conta pra ninguém quem você tirou 🤫</p>
       <div style="text-align:center;margin-bottom:14px">
         <a href="${linkPedir}" style="display:inline-block;background:#c4396b;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px">🎁 Pedir sugestão de presente</a>

@@ -12,6 +12,7 @@ import {
   obterParticipantes, obterSorteio,
   validarEmail, gerarId, gerarToken,
   enviarEmail, emailRevelacao, sortearCiclo,
+  valorMedioSugerido,
 } from '../_lib/amigo-secreto.js';
 
 const CORS = {
@@ -41,6 +42,7 @@ export async function onRequest(context) {
       total: participantes.length,
       sorteado: !!(sorteio && sorteio.feito),
       sorteadoEm: sorteio?.em || null,
+      valorMedio: valorMedioSugerido(participantes),
     });
   }
 
@@ -57,8 +59,12 @@ export async function onRequest(context) {
   if (acao === 'inscrever') {
     const nome = String(body.nome || '').trim().slice(0, 60);
     const email = String(body.email || '').trim().toLowerCase().slice(0, 120);
+    const valorSugerido = Number(body.valorSugerido);
     if (!nome || !email || !validarEmail(email)) {
       return json({ error: 'Preenche nome e e-mail certinho.' }, 400);
+    }
+    if (!(valorSugerido > 0)) {
+      return json({ error: 'Coloca um valor de presente válido (maior que zero).' }, 400);
     }
     const sorteio = await obterSorteio(KV);
     if (sorteio && sorteio.feito) {
@@ -68,9 +74,9 @@ export async function onRequest(context) {
     if (participantes.some(p => p.email === email)) {
       return json({ error: 'Esse e-mail já tá inscrito!' }, 409);
     }
-    participantes.push({ id: gerarId(), nome, email, criadoEm: Date.now() });
+    participantes.push({ id: gerarId(), nome, email, valorSugerido, criadoEm: Date.now() });
     await KV.put(CHAVE_PARTICIPANTES, JSON.stringify(participantes));
-    return json({ ok: true, total: participantes.length });
+    return json({ ok: true, total: participantes.length, valorMedio: valorMedioSugerido(participantes) });
   }
 
   if (acao === 'sortear') {
@@ -92,6 +98,7 @@ export async function onRequest(context) {
     const sorteio = { feito: true, em: Date.now(), atribuicoes };
     await KV.put(CHAVE_SORTEIO, JSON.stringify(sorteio));
 
+    const valorMedio = valorMedioSugerido(participantes);
     const origem = new URL(request.url).origin;
     for (const a of atribuicoes) {
       const de = participantes.find(p => p.id === a.deId);
@@ -101,7 +108,7 @@ export async function onRequest(context) {
       context.waitUntil(enviarEmail(env, {
         to: de.email,
         subject: '🎁 Seu Amigo Secreto saiu!',
-        html: emailRevelacao(de.nome, para.nome, linkPedir),
+        html: emailRevelacao(de.nome, para.nome, linkPedir, valorMedio),
       }));
     }
     return json({ ok: true, total: participantes.length });
