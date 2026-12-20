@@ -26,17 +26,18 @@ a{text-decoration:none;color:inherit}
 .section-title{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:600;color:var(--text);margin-bottom:6px;text-align:center}
 .section-sub{font-family:'Crimson Pro',Georgia,serif;font-size:1rem;color:var(--text-dim);font-style:italic;margin-bottom:34px;line-height:1.6;text-align:center}
 
-.bloco{background:#fff;border:1px solid var(--border);border-radius:16px;margin-bottom:22px;overflow:hidden}
-.bloco-header{background:var(--rosa-dim);padding:14px 20px;border-bottom:1px solid var(--border)}
-.bloco-titulo{font-family:'Cinzel',serif;font-size:.78rem;letter-spacing:.04em;color:var(--rosa);font-weight:700}
+.bloco{margin-bottom:26px}
+.bloco-header{padding:0 0 4px}
+.bloco-titulo{font-family:'Cinzel',serif;font-size:.8rem;letter-spacing:.1em;color:var(--rosa);font-weight:600}
 .bloco-sub{font-family:'Crimson Pro',serif;font-size:.84rem;font-style:italic;color:var(--text-dim);margin-top:4px}
-.bloco-corpo{padding:6px 20px 10px}
+.bloco-corpo{padding:0}
 
-.item{display:flex;align-items:center;gap:12px;padding:13px 10px;margin:0 -10px;border-bottom:1px solid var(--border);border-radius:10px;cursor:pointer;transition:background .15s}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--rosa-border);cursor:pointer;transition:background .15s}
 .item:hover{background:var(--rosa-dim)}
-.item:last-child{border-bottom:none}
+.item:last-child{border-bottom:1px solid var(--rosa-border)}
 .item-texto{flex:1;min-width:0}
-.item-texto b{font-family:'DM Sans',sans-serif;font-weight:600;color:var(--terra);font-size:.92rem}
+.item-texto b{display:block;font-family:'DM Sans',sans-serif;font-weight:600;color:var(--text);font-size:.95rem}
+.item-texto span{display:block;font-size:.88rem;color:var(--text-dim);line-height:1.45;margin-top:2px}
 .item-seta{font-size:1rem;color:var(--rosa-border);flex-shrink:0}
 .tour-vazio{font-family:'Crimson Pro',serif;font-style:italic;color:var(--text-dim);font-size:.88rem;padding:12px 0}
 
@@ -52,31 +53,12 @@ a{text-decoration:none;color:inherit}
 <div class="section-wrap">
   <a class="back-btn" href="/">← Voltar pro site</a>
   <div class="eyebrow">Terreiro Bolhas de Luz</div>
-  <div class="section-title">✦ O que você encontra aqui</div>
-  <p class="section-sub">Um tour rápido pelo site, pra você saber onde procurar cada coisa ✦</p>
+  <div class="section-title">O que você encontra aqui</div>
+  <p class="section-sub">Um mapa rápido do site.</p>
 
-  <div class="bloco">
-    <div class="bloco-header">
-      <div class="bloco-titulo">👋 Sem precisar entrar</div>
-      <div class="bloco-sub">Qualquer pessoa que acessa o site já encontra:</div>
-    </div>
-    <div class="bloco-corpo" id="tour-publico"><p class="tour-vazio">Carregando...</p></div>
-  </div>
+  <div id="tour-grupos"><p class="tour-vazio">Carregando...</p></div>
 
-  <div class="cta-login">
-    <b>🔑 Entrando com o Google</b>
-    Se você é da Corrente da Casa, entrando com a mesma conta Google de sempre, mais coisas aparecem — veja abaixo.
-  </div>
-
-  <div class="bloco" id="bloco-filhas">
-    <div class="bloco-header">
-      <div class="bloco-titulo">🌸 Depois de entrar — Corrente da Casa</div>
-      <div class="bloco-sub">Só aparece pra quem já é da casa e faz login:</div>
-    </div>
-    <div class="bloco-corpo" id="tour-filhas"><p class="tour-vazio">Carregando...</p></div>
-  </div>
-
-  <div class="rodape-nota">Ficou faltando alguma coisa nesse tour? Conta pra gente no grupo, ou deixa uma sugestão no <a href="/sugestoes-manual.html">Manual de Boas-Vindas</a> ✦</div>
+  <div class="rodape-nota">Faltou alguma coisa? Deixa uma sugestão no <a href="/sugestoes-manual.html">Manual de Boas-Vindas</a>.</div>
 </div>
 
 <script>
@@ -120,40 +102,69 @@ function tourResolverHref(item) {
 function tourEscHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function tourEscAttr(s) { return tourEscHtml(s).replace(/"/g, '&quot;'); }
 
+// nome de cada grupo no tour: segue as seções do Menu do Site, com um nome
+// mais claro pra quem visita. Seção que não está aqui usa o próprio nome dela
+const TOUR_NOME_SECAO = {
+  publico: 'Pra todo mundo',
+  corrente: 'Pra quem é da corrente',
+  estudos: 'Pra estudar',
+};
+// frase curta pros itens que ainda não têm descrição no Menu do Site — se
+// alguém preencher a descrição lá, a de lá vale
+const TOUR_DESC_PADRAO = {
+  'meus-pagamentos': 'Teu extrato de mensalidades e outros valores pagos',
+  camiseta: 'Encomenda da camiseta da casa',
+  sugestes: 'Conta o que não pode faltar no manual, sem aparecer teu nome',
+  'link-da-rifa': 'Escolha teus números e pague por Pix',
+};
+const TOUR_NOME_ITEM = { sugestes: 'Sugestões pro manual', 'link-da-rifa': 'Rifa' };
+// a Início fica fora: quem está no tour acabou de vir dela
+const TOUR_FORA = ['inicio'];
+
+// tira o emoji do começo do nome, pra lista ficar mais limpa
+function tourNomeLimpo(item) {
+  const nome = TOUR_NOME_ITEM[item.id] || item.label || '';
+  return nome.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+}
+
 function tourLinhaHtml(item) {
   const href = tourResolverHref(item);
   if (!href) return '';
   const externo = /^https?:\/\//.test(href);
+  const desc = (item.desc || '').trim() || TOUR_DESC_PADRAO[item.id] || '';
   return `<a class="item" href="${tourEscAttr(href)}"${externo ? ' target="_blank" rel="noopener"' : ''}>
-    <span class="item-texto"><b>${tourEscHtml(item.label)}</b></span>
+    <span class="item-texto"><b>${tourEscHtml(tourNomeLimpo(item))}</b>${desc ? `<span>${tourEscHtml(desc.replace(/\s+—\s+/g, ', '))}</span>` : ''}</span>
     <span class="item-seta">→</span>
   </a>`;
 }
 
+function tourBlocoHtml(titulo, nota, itens) {
+  if (!itens.length) return '';
+  return `<div class="bloco"><div class="bloco-header"><div class="bloco-titulo">${tourEscHtml(titulo)}</div>${nota ? `<div class="bloco-sub">${tourEscHtml(nota)}</div>` : ''}</div>
+    <div class="bloco-corpo">${itens.map(tourLinhaHtml).join('')}</div></div>`;
+}
+
 async function tourMontar() {
-  const wrapPublico = document.getElementById('tour-publico');
-  const wrapFilhas = document.getElementById('tour-filhas');
+  const wrap = document.getElementById('tour-grupos');
   try {
     const res = await fetch('/api/menu');
     if (!res.ok) throw new Error('falha ao buscar o menu');
     const menuData = await res.json();
-    const itensPublico = [];
+    const blocos = [];
     const itensFilhas = [];
     (menuData.sections || []).forEach(sec => {
+      const itensPublico = [];
       (sec.items || []).forEach(item => {
+        if (TOUR_FORA.includes(item.id)) return;
         if (tourItemVisivel(sec, item, 'publico')) itensPublico.push(item);
         else if (tourItemVisivel(sec, item, 'filhas')) itensFilhas.push(item);
       });
+      blocos.push(tourBlocoHtml(TOUR_NOME_SECAO[sec.id] || sec.label || '', '', itensPublico));
     });
-    wrapPublico.innerHTML = itensPublico.map(tourLinhaHtml).join('') || '<p class="tour-vazio">Nada por aqui ainda ✦</p>';
-    if (itensFilhas.length) {
-      wrapFilhas.innerHTML = itensFilhas.map(tourLinhaHtml).join('');
-    } else {
-      document.getElementById('bloco-filhas').style.display = 'none';
-    }
+    blocos.push(tourBlocoHtml('Depois de entrar com o Google', 'Aparece pra quem é da casa e faz login.', itensFilhas));
+    wrap.innerHTML = blocos.join('') || '<p class="tour-vazio">Nada por aqui ainda.</p>';
   } catch (e) {
-    wrapPublico.innerHTML = '<p class="tour-vazio">Não consegui carregar agora — tenta de novo em instantes ✦</p>';
-    document.getElementById('bloco-filhas').style.display = 'none';
+    wrap.innerHTML = '<p class="tour-vazio">Não consegui carregar agora, tenta de novo em instantes.</p>';
   }
 }
 tourMontar();
