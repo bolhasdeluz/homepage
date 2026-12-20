@@ -5656,7 +5656,7 @@ async function pwaInscreverPush() {
       <div class="admin-section-block">
         <div class="admin-section-header" style="cursor:pointer" onclick="adminToggleCategoria(this)">
           <span class="admin-section-title">⚙️ Menu, Comunicação & Acessos</span>
-          <span class="admin-section-contagem">7</span>
+          <span class="admin-section-contagem">8</span>
           <button class="admin-collapse-btn" onclick="event.stopPropagation();adminToggleCategoria(this.closest('.admin-section-header'))">▸</button>
         </div>
         <div style="display:none">
@@ -5665,6 +5665,7 @@ async function pwaInscreverPush() {
           <button class="admin-menu-item" onclick="adminAbrirSecao('qr')"><span class="admin-menu-item-icon">📷</span><span class="admin-menu-item-label">QR Code e Acessos</span></button>
           <button class="admin-menu-item" onclick="adminAbrirSecao('historia')"><span class="admin-menu-item-icon">📜</span><span class="admin-menu-item-label">Sua História</span></button>
           <button class="admin-menu-item" onclick="adminAbrirSecao('notificacoes')"><span class="admin-menu-item-icon">🔔</span><span class="admin-menu-item-label">Notificações</span></button>
+          <button class="admin-menu-item" onclick="adminAbrirSecao('avisonotif');avisonotifCarregar()"><span class="admin-menu-item-icon">📧</span><span class="admin-menu-item-label">Avisar: Ative Notificações</span></button>
           <button class="admin-menu-item" onclick="window.open('/admin-manual.html','_blank')"><span class="admin-menu-item-icon">📖</span><span class="admin-menu-item-label">Manual de Boas-Vindas</span></button>
           <button class="admin-menu-item" onclick="window.open('/funcionalidades.html','_blank')"><span class="admin-menu-item-icon">📋</span><span class="admin-menu-item-label">Funcionalidades do Site</span></button>
         </div>
@@ -5846,6 +5847,27 @@ async function pwaInscreverPush() {
             <button class="btn-rosa" style="flex:1;padding:12px;font-size:11px;letter-spacing:.1em" onclick="pushEnviarAdmin()">✦ Mandar</button>
           </div>
           <div id="push-status" style="font-family:'Crimson Pro',serif;font-size:.8rem;font-style:italic;color:var(--text-dim);margin-top:10px;min-height:18px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AVISAR: ATIVE NOTIFICAÇÕES (e-mail) -->
+    <div id="admin-sub-avisonotif" style="display:none">
+      <button class="back-btn" onclick="adminVoltarMenu()">← Voltar ao painel</button>
+      <div class="admin-section-block" style="margin-bottom:20px">
+        <div class="admin-section-header">
+          <span class="admin-section-title">📧 Avisar: Ative Notificações</span>
+        </div>
+        <div style="padding:12px 16px 0;font-family:'Crimson Pro',serif;font-size:.88rem;color:var(--text-dim);font-style:italic">Manda um e-mail explicando como ativar as notificações push, pra quem você escolher. Quem já recebeu antes aparece marcado — dá pra mandar de novo mesmo assim, se quiser.</div>
+        <div style="padding:10px 16px 6px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-sel-all" onclick="avisonotifSelecionar(true)" style="background:var(--surface);border:1px solid var(--border);color:var(--text-dim);padding:6px 12px;border-radius:20px;cursor:pointer;font-family:'Cinzel',serif;font-size:9px;letter-spacing:.08em;text-transform:uppercase">Todos</button>
+          <button class="btn-sel-all" onclick="avisonotifSelecionar(false)" style="background:var(--surface);border:1px solid var(--border);color:var(--text-dim);padding:6px 12px;border-radius:20px;cursor:pointer;font-family:'Cinzel',serif;font-size:9px;letter-spacing:.08em;text-transform:uppercase">Nenhum</button>
+          <button class="btn-sel-all" onclick="avisonotifSelecionar(true, true)" style="background:var(--surface);border:1px solid var(--border);color:var(--text-dim);padding:6px 12px;border-radius:20px;cursor:pointer;font-family:'Cinzel',serif;font-size:9px;letter-spacing:.08em;text-transform:uppercase">Só quem não recebeu</button>
+        </div>
+        <div id="avisonotif-lista" style="padding:6px 16px;max-height:360px;overflow-y:auto"></div>
+        <div style="padding:10px 16px 16px">
+          <button class="btn-rosa" style="width:100%;padding:12px;font-size:11px;letter-spacing:.1em" onclick="avisonotifEnviar()">📧 Enviar pra quem tá marcado</button>
+          <div id="avisonotif-status" style="font-family:'Crimson Pro',serif;font-size:.8rem;font-style:italic;color:var(--text-dim);margin-top:10px;min-height:18px;text-align:center"></div>
         </div>
       </div>
     </div>
@@ -6630,7 +6652,7 @@ window.adminToggleCategoria = adminToggleCategoria;
 
 // ── NAVEGAÇÃO DO PAINEL ADMIN — abre um bloco de cada vez, em vez de tudo
 // empilhado numa rolagem só ──
-const ADMIN_SUBSECOES = ['menu', 'historia', 'avisos', 'qr', 'filhas', 'relatorios', 'notificacoes', 'membrosconfig'];
+const ADMIN_SUBSECOES = ['menu', 'historia', 'avisos', 'qr', 'filhas', 'relatorios', 'notificacoes', 'avisonotif', 'membrosconfig'];
 function adminAbrirSecao(nome) {
   document.getElementById('admin-menu-principal').style.display = 'none';
   ADMIN_SUBSECOES.forEach(n => {
@@ -6740,6 +6762,60 @@ async function pushEnviarAdmin() {
     statusEl.textContent = '⚠ Erro ao mandar a notificação.';
   }
 }
+
+// ── AVISAR: ATIVE NOTIFICAÇÕES (e-mail) — admin escolhe pra quem manda o
+// e-mail explicando como ativar notificação push; quem já recebeu antes
+// fica marcado (ver functions/api/aviso-notificacoes.js) ──
+let avisonotifPessoas = [];
+async function avisonotifCarregar() {
+  const el = document.getElementById('avisonotif-lista');
+  el.innerHTML = '<div style="font-family:\'Crimson Pro\',serif;font-style:italic;color:var(--text-dim)">Carregando...</div>';
+  try {
+    const res = await fetch('/api/aviso-notificacoes', { headers: cabecalhosAdmin() });
+    const d = await res.json();
+    avisonotifPessoas = (d.pessoas || []).map(p => ({ ...p, marcado: !p.jaRecebeu }));
+  } catch (e) {
+    avisonotifPessoas = [];
+  }
+  avisonotifRenderLista();
+}
+function avisonotifRenderLista() {
+  const el = document.getElementById('avisonotif-lista');
+  if (!avisonotifPessoas.length) { el.innerHTML = '<div style="font-family:\'Crimson Pro\',serif;font-style:italic;color:var(--text-dim)">Ninguém encontrado.</div>'; return; }
+  el.innerHTML = avisonotifPessoas.map((p, i) => `
+    <label style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(196,90,30,.08);cursor:pointer;font-family:'Crimson Pro',serif;font-size:.88rem;color:var(--text)">
+      <input type="checkbox" ${p.marcado ? 'checked' : ''} onchange="avisonotifPessoas[${i}].marcado=this.checked" style="accent-color:var(--rosa);width:16px;height:16px;flex-shrink:0">
+      <span style="flex:1">${p.nome}</span>
+      ${p.jaRecebeu ? '<span style="font-family:\'Cinzel\',serif;font-size:.56rem;letter-spacing:.06em;color:var(--green);white-space:nowrap">✓ já recebeu</span>' : ''}
+    </label>`).join('');
+}
+function avisonotifSelecionar(marcar, soQuemNaoRecebeu) {
+  avisonotifPessoas.forEach(p => { p.marcado = soQuemNaoRecebeu ? !p.jaRecebeu : marcar; });
+  avisonotifRenderLista();
+}
+async function avisonotifEnviar() {
+  const status = document.getElementById('avisonotif-status');
+  const alvos = avisonotifPessoas.filter(p => p.marcado).map(p => p.email);
+  if (!alvos.length) { status.textContent = 'Marca pelo menos uma pessoa.'; return; }
+  if (!confirm(`Mandar o e-mail pra ${alvos.length} pessoa(s)?`)) return;
+  status.textContent = 'Enviando...';
+  try {
+    const res = await fetch('/api/aviso-notificacoes', {
+      method: 'POST',
+      headers: cabecalhosAdmin({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ emails: alvos }),
+    });
+    const d = await res.json();
+    if (!res.ok) { status.textContent = '⚠ ' + (d.error || 'Erro ao mandar.'); return; }
+    status.textContent = `✦ Enviado pra ${d.sucesso} pessoa(s)${d.falha ? `, ${d.falha} falha(s)` : ''}.`;
+    avisonotifCarregar();
+  } catch (e) {
+    status.textContent = '⚠ Erro ao mandar.';
+  }
+}
+window.avisonotifCarregar = avisonotifCarregar;
+window.avisonotifSelecionar = avisonotifSelecionar;
+window.avisonotifEnviar = avisonotifEnviar;
 
 // ── PAINEL ADMIN ──
 // contador de acessos diários — carrega os últimos 7 dias (hoje primeiro)
