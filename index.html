@@ -5164,6 +5164,9 @@ async function pwaInscreverPush() {
     <div id="textos-info-sub" style="font-family:'Crimson Pro',serif;font-size:.85rem;color:var(--text-dim);margin-bottom:10px"></div>
     <div id="textos-info-meta" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:16px"></div>
     <div id="textos-info-aviso" style="display:none;margin-bottom:16px;padding:10px 12px;border-radius:8px;background:#fff6e0;border:1px solid #e0c080;font-family:'Crimson Pro',serif;font-size:.85rem;color:var(--text)"></div>
+    <div id="textos-info-lida-wrap" style="display:none;margin-bottom:16px">
+      <button id="textos-info-btn-lida" onclick="textosToggleLida()" style="border-radius:8px;padding:8px 16px;cursor:pointer;font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.08em;border:1px solid var(--border)"></button>
+    </div>
     <div id="textos-info-corpo" style="font-family:'Crimson Pro',serif;font-size:.92rem;color:var(--text);line-height:1.65;white-space:pre-wrap"></div>
     <div id="textos-info-relacionados" style="display:none;margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
       <div style="font-family:'Cinzel',serif;font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:8px">Você também pode gostar</div>
@@ -5261,6 +5264,23 @@ async function pwaInscreverPush() {
     <div style="font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:600;color:var(--text);margin-bottom:4px">🧭 Trilhas</div>
     <p style="font-family:'Crimson Pro',serif;font-size:.82rem;color:var(--text-dim);font-style:italic;margin-bottom:14px">Uma sequência de leitura por tema — escolhe uma trilha pra começar.</p>
     <div id="textos-trilhas-lista" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+
+<!-- MODAL TRILHA DE APRENDIZADO — sequência fixa (Normas, Doutrina, Instrução
+     e Reflexão) com progresso de leitura salvo na própria ficha -->
+<div id="textos-trilha-aprendizado-overlay" onclick="if(event.target===this)textosFecharTrilhaAprendizado()" style="display:none;position:fixed;inset:0;background:rgba(40,10,20,.65);backdrop-filter:blur(4px);z-index:500;align-items:flex-start;justify-content:center;padding:16px">
+  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid var(--rosa);border-radius:12px;box-shadow:0 8px 40px rgba(196,57,107,.2);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:20px;position:relative;margin-top:20px">
+    <button onclick="textosFecharTrilhaAprendizado()" style="position:absolute;top:12px;right:14px;background:none;border:1px solid var(--border);color:var(--text-dim);width:28px;height:28px;border-radius:5px;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;z-index:2">✕</button>
+    <div style="font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:600;color:var(--text);margin-bottom:4px">🧭 Trilha de Aprendizado</div>
+    <p style="font-family:'Crimson Pro',serif;font-size:.82rem;color:var(--text-dim);font-style:italic;margin-bottom:12px">Normas, Doutrina, Instrução e Reflexão da casa, em ordem — do começo ao fim.</p>
+    <div style="margin-bottom:16px">
+      <div style="background:var(--rosa-dim);border-radius:20px;height:10px;overflow:hidden">
+        <div id="ta-progresso-barra" style="background:var(--rosa);height:100%;width:0%;transition:width .3s"></div>
+      </div>
+      <div id="ta-progresso-texto" style="font-family:'Cinzel',serif;font-size:.62rem;letter-spacing:.06em;color:var(--text-dim);margin-top:6px;text-align:right"></div>
+    </div>
+    <div id="ta-lista"></div>
   </div>
 </div>
 
@@ -13788,10 +13808,17 @@ function textosAbrirTrilhas() {
   textosTodos.filter(textosVisivel).forEach(t => { (porCategoria[t.categoria] = porCategoria[t.categoria] || []).push(t); });
   const lista = document.getElementById('textos-trilhas-lista');
   const categoriasComTexto = TEXTOS_CATEGORIAS.filter(c => porCategoria[c.id]?.length);
-  if (!categoriasComTexto.length) {
+  const itensAprendizado = textosTrilhaAprendizadoItens();
+  const destaqueAprendizado = itensAprendizado.length
+    ? `<button onclick="textosAbrirTrilhaAprendizado()" style="display:flex;align-items:center;justify-content:space-between;background:var(--rosa-dim);border:1px solid var(--rosa);border-radius:8px;padding:12px 14px;cursor:pointer;text-align:left;margin-bottom:10px">
+        <span style="font-family:'Crimson Pro',serif;font-size:.95rem;color:var(--text);font-weight:600">🧭 Trilha de Aprendizado completa</span>
+        <span style="font-family:'Cinzel',serif;font-size:.6rem;color:var(--text-dim)">${itensAprendizado.length} textos →</span>
+      </button>`
+    : '';
+  if (!categoriasComTexto.length && !itensAprendizado.length) {
     lista.innerHTML = `<p style="font-family:'Crimson Pro',serif;color:var(--text-dim)">Ainda não tem textos suficientes pra montar trilhas.</p>`;
   } else {
-    lista.innerHTML = categoriasComTexto.map(c => `
+    lista.innerHTML = destaqueAprendizado + categoriasComTexto.map(c => `
       <button onclick="textosAbrirTrilha('${c.id}')" style="display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-left:4px solid ${c.cor};border-radius:8px;padding:12px 14px;cursor:pointer;text-align:left">
         <span style="font-family:'Crimson Pro',serif;font-size:.95rem;color:var(--text)">${c.label}</span>
         <span style="font-family:'Cinzel',serif;font-size:.6rem;color:var(--text-dim)">${porCategoria[c.id].length} textos →</span>
@@ -13828,6 +13855,104 @@ function textosTrilhaProximo() {
   textosAbrirInfo(textosTrilhaAtual.itens[textosTrilhaIndice].id);
 }
 window.textosTrilhaProximo = textosTrilhaProximo;
+
+// ── TRILHA DE APRENDIZADO — sequência fixa (Normas → Doutrina → Instrução →
+// Reflexão, cronológica dentro de cada uma) com acompanhamento de leitura
+// por pessoa (perfilData.textosLidos), pra quem quiser estudar os textos da
+// casa do começo ao fim e ver o próprio progresso ──
+const TRILHA_APRENDIZADO_CATEGORIAS = ['normas', 'doutrina', 'instrucao', 'reflexao'];
+
+function textosTrilhaAprendizadoItens() {
+  return TRILHA_APRENDIZADO_CATEGORIAS.flatMap(cat =>
+    textosTodos.filter(textosVisivel).filter(t => t.categoria === cat)
+      .sort((a, b) => (a.data || '').localeCompare(b.data || ''))
+  );
+}
+
+function textosLida(id) { return !!(perfilData?.textosLidos && perfilData.textosLidos[id]); }
+
+// true enquanto a lista da Trilha de Aprendizado estiver "por trás" do modal
+// de texto — fechar o texto reabre a lista (com os checkmarks atualizados)
+// em vez de simplesmente sumir pra tela de antes
+let textosTrilhaAprendizadoAberta = false;
+
+function textosAbrirTrilhaAprendizado() {
+  textosTrilhaAprendizadoAberta = true;
+  textosFecharTrilhas();
+  textosRenderTrilhaAprendizado();
+  document.getElementById('textos-trilha-aprendizado-overlay').style.display = 'flex';
+}
+window.textosAbrirTrilhaAprendizado = textosAbrirTrilhaAprendizado;
+
+function textosFecharTrilhaAprendizado() {
+  textosTrilhaAprendizadoAberta = false;
+  document.getElementById('textos-trilha-aprendizado-overlay').style.display = 'none';
+}
+window.textosFecharTrilhaAprendizado = textosFecharTrilhaAprendizado;
+
+function textosRenderTrilhaAprendizado() {
+  const itens = textosTrilhaAprendizadoItens();
+  const lidos = itens.filter(t => textosLida(t.id)).length;
+  const pct = itens.length ? Math.round(lidos / itens.length * 100) : 0;
+  const progTexto = document.getElementById('ta-progresso-texto');
+  const progBarra = document.getElementById('ta-progresso-barra');
+  if (progTexto) progTexto.textContent = `${lidos} de ${itens.length} textos lidos (${pct}%)`;
+  if (progBarra) progBarra.style.width = pct + '%';
+
+  const lista = document.getElementById('ta-lista');
+  if (!lista) return;
+  if (!itens.length) {
+    lista.innerHTML = `<p style="font-family:'Crimson Pro',serif;color:var(--text-dim)">Nenhum texto disponível ainda.</p>`;
+    return;
+  }
+  let html = '';
+  let categoriaAtual = null;
+  itens.forEach(t => {
+    if (t.categoria !== categoriaAtual) {
+      categoriaAtual = t.categoria;
+      const c = TEXTOS_CATEGORIAS.find(x => x.id === categoriaAtual);
+      html += `<div style="font-family:'Cinzel',serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:${c?.cor || 'var(--text-dim)'};margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border)">${c?.label || categoriaAtual}</div>`;
+    }
+    const lida = textosLida(t.id);
+    html += `<div onclick="textosAbrirDaTrilhaAprendizado('${t.id}')" style="display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;cursor:pointer;${lida ? 'opacity:.6' : ''}">
+      <span style="font-size:1rem;flex:0 0 auto">${lida ? '✅' : '⭕'}</span>
+      <span style="font-family:'Crimson Pro',serif;font-size:.88rem;color:var(--text);flex:1;min-width:0">${calEsc(t.titulo)}</span>
+      <span style="font-family:'Crimson Pro',serif;font-size:.72rem;color:var(--text-dim);white-space:nowrap">${(t.data || '').split('-').reverse().join('/')}</span>
+    </div>`;
+  });
+  lista.innerHTML = html;
+}
+
+function textosAbrirDaTrilhaAprendizado(id) {
+  const itens = textosTrilhaAprendizadoItens();
+  const indice = itens.findIndex(t => t.id === id);
+  if (indice < 0) return;
+  textosTrilhaAtual = { categoriaId: 'aprendizado', itens };
+  textosTrilhaIndice = indice;
+  document.getElementById('textos-trilha-aprendizado-overlay').style.display = 'none';
+  textosAbrirInfo(id);
+}
+window.textosAbrirDaTrilhaAprendizado = textosAbrirDaTrilhaAprendizado;
+
+// marca/desmarca o texto aberto como lido — fica salvo na ficha da própria
+// pessoa (perfilData.textosLidos), não é algo visível pra outras pessoas
+async function textosToggleLida() {
+  if (!currentUser || !textosInfoAtual) return;
+  const id = textosInfoAtual.id;
+  const jaLida = textosLida(id);
+  const textosLidos = { ...(perfilData.textosLidos || {}) };
+  if (jaLida) delete textosLidos[id]; else textosLidos[id] = Date.now();
+  const payload = { ...perfilData, textosLidos, solicitacao: `Texto "${textosInfoAtual.titulo}" marcado como ${jaLida ? 'não lido' : 'lido'}` };
+  await fetch('/api/perfil', {
+    method: 'POST',
+    headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload)
+  });
+  perfilData = payload;
+  textosAbrirInfo(id);
+  if (textosTrilhaAprendizadoAberta) textosRenderTrilhaAprendizado();
+}
+window.textosToggleLida = textosToggleLida;
 
 // ── NESSE DIA — textos de anos anteriores na mesma data, cruzado com
 // sessões do Calendário chegando nos próximos 30 dias (por palavras em
@@ -14083,9 +14208,26 @@ function textosAbrirInfo(id) {
   const trilhaNav = document.getElementById('textos-info-trilha-nav');
   if (textosTrilhaAtual) {
     trilhaNav.style.display = 'flex';
-    document.getElementById('textos-info-trilha-label').textContent = `Trilha: ${TEXTOS_CATEGORIA_LABEL[textosTrilhaAtual.categoriaId] || ''} — ${textosTrilhaIndice + 1} de ${textosTrilhaAtual.itens.length}`;
+    document.getElementById('textos-info-trilha-label').textContent = textosTrilhaAtual.categoriaId === 'aprendizado'
+      ? `🧭 Trilha de Aprendizado — ${textosTrilhaIndice + 1} de ${textosTrilhaAtual.itens.length}`
+      : `Trilha: ${TEXTOS_CATEGORIA_LABEL[textosTrilhaAtual.categoriaId] || ''} — ${textosTrilhaIndice + 1} de ${textosTrilhaAtual.itens.length}`;
   } else {
     trilhaNav.style.display = 'none';
+  }
+
+  // marcar como lida — fica salvo na própria ficha, não aparece pra
+  // visitante nem na cópia estática (modo fallback, sem perfil pra salvar)
+  const lidaWrap = document.getElementById('textos-info-lida-wrap');
+  const lidaBtn = document.getElementById('textos-info-btn-lida');
+  if (currentUser && !textosModoFallback) {
+    lidaWrap.style.display = 'block';
+    const lida = textosLida(t.id);
+    lidaBtn.textContent = lida ? '✓ Lida — desmarcar' : '✅ Marcar como lida';
+    lidaBtn.style.color = lida ? 'var(--text-dim)' : '#fff';
+    lidaBtn.style.background = lida ? 'none' : 'var(--rosa)';
+    lidaBtn.style.borderColor = lida ? 'var(--border)' : 'var(--rosa)';
+  } else {
+    lidaWrap.style.display = 'none';
   }
 
   const acoes = document.getElementById('textos-info-admin-acoes');
@@ -14098,7 +14240,14 @@ function textosAbrirInfo(id) {
 window.textosAbrirInfo = textosAbrirInfo;
 function textosFecharInfo() {
   document.getElementById('textos-info-overlay').style.display = 'none';
+  const vinhaDaTrilhaAprendizado = textosTrilhaAtual?.categoriaId === 'aprendizado';
   textosTrilhaAtual = null; // sair do modal normalmente também sai da trilha
+  // se a Trilha de Aprendizado estava aberta por trás, reabre ela (com os
+  // checkmarks atualizados) em vez de deixar a tela de textos vazia
+  if (vinhaDaTrilhaAprendizado && textosTrilhaAprendizadoAberta) {
+    textosRenderTrilhaAprendizado();
+    document.getElementById('textos-trilha-aprendizado-overlay').style.display = 'flex';
+  }
 }
 window.textosFecharInfo = textosFecharInfo;
 
