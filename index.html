@@ -5400,6 +5400,12 @@ async function pwaInscreverPush() {
           <option value="Assistência Premium">Assistência Premium</option>
         </select>
       </div>
+      <div style="display:flex;align-items:flex-end">
+        <label style="display:flex;align-items:center;gap:8px;font-family:'Crimson Pro',serif;font-size:14px;color:var(--text);cursor:pointer;text-transform:none;letter-spacing:0;background:rgba(196,57,107,.04);border:1px solid var(--border);border-radius:8px;padding:10px 12px;width:100%">
+          <input type="checkbox" id="cp-cambona" style="accent-color:var(--rosa);width:16px;height:16px">
+          🙌 Está cambonando (combina com qualquer cargo, ex: "Curumim Cambona")
+        </label>
+      </div>
       <div><label class="form-label">Grupo de acesso</label>
         <select class="form-input" id="cp-grupo" style="font-family:'Crimson Pro',serif;font-size:15px">
           <option value="visitante">Visitante (padrão)</option>
@@ -7476,7 +7482,7 @@ async function iniciarSimulacao() {
     perfis.filter(p => p.ativo !== false).forEach(p => {
       const opt = document.createElement('option');
       opt.value = p.email;
-      opt.textContent = (p.nome || p.email.split('@')[0]) + (p.cargo ? ' · ' + p.cargo : '');
+      opt.textContent = (p.nome || p.email.split('@')[0]) + (exibirCargo(p) ? ' · ' + exibirCargo(p) : '');
       group.appendChild(opt);
     });
   } catch(e) {}
@@ -7755,6 +7761,7 @@ async function exportarPerfisCSV() {
       ['Pronome masculino', p => p.pronomeMasculino ? 'Sim' : 'Não'],
       ['Grupo', p => p.grupo],
       ['Cargo', p => p.cargo],
+      ['Cambona', p => p.cambona ? 'Sim' : 'Não'],
       ['Ativo', p => p.ativo !== false ? 'Sim' : 'Não'],
       ['Isento', p => p.isento ? 'Sim' : 'Não'],
       ['Guias visíveis', p => p.visivelGuias ? 'Sim' : 'Não'],
@@ -8062,6 +8069,7 @@ function abrirCriarPerfil(emailParaEditar) {
   if (document.getElementById('cp-ativo')) document.getElementById('cp-ativo').checked = true;
   cpAtualizarVisibilidadeSaida();
   if (document.getElementById('cp-isento')) document.getElementById('cp-isento').checked = false;
+  if (document.getElementById('cp-cambona')) document.getElementById('cp-cambona').checked = false;
   if (document.getElementById('cp-pronome_masculino')) document.getElementById('cp-pronome_masculino').checked = false;
   if (document.getElementById('cp-boasvindas')) document.getElementById('cp-boasvindas').checked = !emailParaEditar;
   if (document.getElementById('cp-calendario')) document.getElementById('cp-calendario').checked = !emailParaEditar;
@@ -8096,6 +8104,7 @@ function fecharCriarPerfil() {
 function preencherFormPerfil(p) {
   if (p.nome)  document.getElementById('cp-nome').value  = p.nome;
   if (p.cargo) { const sel = document.getElementById('cp-cargo'); if (sel) sel.value = p.cargo; }
+  if (document.getElementById('cp-cambona')) document.getElementById('cp-cambona').checked = !!p.cambona;
   if (p.grupo) { const sel = document.getElementById('cp-grupo'); if (sel) sel.value = p.grupo; }
   if (p.emoji) document.getElementById('cp-emoji').value = p.emoji;
   if (p.dataNascimento) document.getElementById('cp-data_nascimento').value = p.dataNascimento;
@@ -8154,6 +8163,7 @@ async function salvarPerfilAdmin() {
     solicitacao: 'Perfil criado/editado pelo admin',
     ativo: document.getElementById('cp-ativo')?.checked !== false,
     isento: document.getElementById('cp-isento')?.checked || false,
+    cambona: document.getElementById('cp-cambona')?.checked || false,
     visivelGuias: document.getElementById('cp-visivelGuias')?.checked || false,
     enviarBoasVindas: document.getElementById('cp-boasvindas')?.checked || false,
     darAcessoCalendario: document.getElementById('cp-calendario')?.checked || false,
@@ -10509,7 +10519,7 @@ function rifaPopularSelectAtribuir() {
     .filter(p => p.nome && p.ativo !== false && QF_CARGOS_PERMITIDOS.includes(p.cargo))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   sel.innerHTML = '<option value="">— Digitar nome livre (não é da casa) —</option>' +
-    elegiveis.map(p => `<option value="${calEsc(p.email)}">${calEsc(p.nome)}${p.cargo ? ' · ' + calEsc(p.cargo) : ''}</option>`).join('');
+    elegiveis.map(p => `<option value="${calEsc(p.email)}">${calEsc(p.nome)}${exibirCargo(p) ? ' · ' + calEsc(exibirCargo(p)) : ''}</option>`).join('');
   sel.value = '';
 }
 window.rifaPopularSelectAtribuir = rifaPopularSelectAtribuir;
@@ -10553,7 +10563,7 @@ function rifaRenderLote100() {
     .filter(p => p.nome && p.ativo !== false && QF_CARGOS_PERMITIDOS.includes(p.cargo))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const opcoesHTML = '<option value="">— Pular esta janela —</option>' +
-    elegiveis.map(p => `<option value="${calEsc(p.email)}" data-nome="${calEsc(p.nome)}">${calEsc(p.nome)}${p.cargo ? ' · ' + calEsc(p.cargo) : ''}</option>`).join('');
+    elegiveis.map(p => `<option value="${calEsc(p.email)}" data-nome="${calEsc(p.nome)}">${calEsc(p.nome)}${exibirCargo(p) ? ' · ' + calEsc(exibirCargo(p)) : ''}</option>`).join('');
 
   const corpo = document.getElementById('rf-lote100-corpo');
   if (inicio > r.totalNumeros) {
@@ -14582,7 +14592,7 @@ function guiasRenderGrid(lista) {
       onmouseout="this.style.transform='';this.style.boxShadow='';this.style.borderColor=''">
       ${avatarHtml}
       <div style="font-family:'Playfair Display',serif;font-size:.8rem;font-weight:600;color:var(--text);line-height:1.2">${p.nome||''}</div>
-      ${p.cargo ? `<div style="font-family:'Cinzel',serif;font-size:.48rem;letter-spacing:.07em;text-transform:uppercase;color:var(--text-dim);margin-top:2px">${p.cargo}</div>` : ''}
+      ${exibirCargo(p) ? `<div style="font-family:'Cinzel',serif;font-size:.48rem;letter-spacing:.07em;text-transform:uppercase;color:var(--text-dim);margin-top:2px">${exibirCargo(p)}</div>` : ''}
     </div>`;
   }).join('');
 }
@@ -14604,6 +14614,19 @@ function guiasFiltrar(busca) {
 // só entram cargos "de casa" (Curumim até Mãe da Casa, incluindo Cambona,
 // Naurú e Ogaygua) — Tamboreiro e quem não tem cargo definido ficam de fora
 const QF_CARGOS_PERMITIDOS = ['Curumim', 'Tamoio', 'Naurú', 'Cacique', 'Mãe da Casa', 'Cambona', 'Ogaygua'];
+
+// "Cambonagem" não é mais um degrau próprio da escada (esse continua sendo o
+// cargo "Cambona", de quem é chefe da cambonagem) — é uma marcação à parte
+// que qualquer cargo pode ter, tipo "Curumim Cambona", "Naurú Cambona" etc.
+// Esta função só cuida de como isso aparece junto na tela; os filtros por
+// cargo (QF_CARGOS_PERMITIDOS, p.cargo === '...') continuam olhando só pro
+// cargo "puro", sem essa marcação.
+function exibirCargo(p) {
+  const base = p.cargo || '';
+  if (!p.cambona) return base;
+  return base ? base + ' Cambona' : 'Cambona';
+}
+
 let qfDados = [];
 let qfSelecionados = new Set();
 let qfBuscaAtual = '';
@@ -14670,7 +14693,7 @@ function qfRender(items) {
       <div onclick="abrirFicha('${p.email}')" style="flex:1;min-width:0;cursor:pointer;display:flex;align-items:center;gap:12px">
       <div style="flex:1;min-width:0">
         <div style="font-family:'Playfair Display',serif;font-size:.92rem;color:var(--text)">${calEsc(p.nome)}${p.ativo === false ? ' <span style="font-size:.6rem;color:#a33;font-weight:400">(inativa)</span>' : ''}</div>
-        <div style="font-family:'Cinzel',serif;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--rosa);margin-top:3px">${calEsc(p.cargo) || '—'}</div>
+        <div style="font-family:'Cinzel',serif;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--rosa);margin-top:3px">${calEsc(exibirCargo(p)) || '—'}</div>
       </div>
       <div style="flex:0 0 auto;text-align:right">
         <div style="font-family:'Crimson Pro',serif;font-size:.78rem;color:var(--rosa);font-style:italic">${tempo ? tempo + ' de casa' : '—'}</div>
@@ -14708,6 +14731,9 @@ const PG_GRUPO_ACESSO_OPCOES = [
 
 const PG_COLUNAS = [
   { grupo:'basico', key:'cargo', label:'Cargo', campo:'cargo', tipo:'select', opcoes:PG_CARGO_OPCOES },
+  // marcação à parte de cargo — combina com qualquer um (ver exibirCargo),
+  // pra não precisar de uma opção "Curumim Cambona" fixa pra cada cargo
+  { grupo:'basico', key:'cambona', label:'Cambona', campo:'cambona', tipo:'checkbox', ler:p => !!p.cambona },
   { grupo:'basico', key:'grupoAcesso', label:'Grupo de Acesso', campo:'grupo', tipo:'select', opcoes:PG_GRUPO_ACESSO_OPCOES },
   // ativo é tratado como "sim" quando o campo nem existe no perfil ainda — mesma
   // convenção (ativo !== false) usada no resto do site, pra não mostrar como
@@ -15249,7 +15275,7 @@ function pgRenderPessoasLista(busca) {
   if (!lista.length) { wrap.innerHTML = '<div class="cal-empty">Nenhuma encontrada.</div>'; return; }
   wrap.innerHTML = lista.map(p => `<label class="pg-check-linha">
       <input type="checkbox" ${pgPessoasVisiveis.has(p.email) ? 'checked' : ''} onchange="pgTogglePessoa('${p.email}', this.checked)">
-      ${calEsc(p.nome)}${p.cargo ? ` <span style="color:var(--text-dim);font-size:.75rem">— ${calEsc(p.cargo)}</span>` : ''}
+      ${calEsc(p.nome)}${exibirCargo(p) ? ` <span style="color:var(--text-dim);font-size:.75rem">— ${calEsc(exibirCargo(p))}</span>` : ''}
     </label>`).join('');
 }
 function pgTogglePessoa(email, checked) {
@@ -15392,7 +15418,7 @@ async function qfGerarImagem() {
       return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid var(--border)">
         <div style="min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
           <span style="font-family:'Playfair Display',serif;font-size:.9rem;color:var(--text)">${calEsc(p.nome)}</span>
-          ${p.cargo ? `<span style="font-family:'Cinzel',serif;font-size:.6rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--rosa)">${calEsc(p.cargo)}</span>` : ''}
+          ${exibirCargo(p) ? `<span style="font-family:'Cinzel',serif;font-size:.6rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--rosa)">${calEsc(exibirCargo(p))}</span>` : ''}
         </div>
         <span style="font-family:'DM Sans',sans-serif;font-size:.7rem;color:var(--rosa);font-style:italic;white-space:nowrap;flex:0 0 auto">${tempo ? tempo + ' de casa' : ''}</span>
       </div>`;
@@ -15453,7 +15479,7 @@ function guiasAbrirPainel(email) {
     : (p.emoji || '👤');
 
   document.getElementById('gp-nome').textContent  = p.nome || '';
-  document.getElementById('gp-cargo').textContent = p.cargo || '';
+  document.getElementById('gp-cargo').textContent = exibirCargo(p);
   document.getElementById('gp-tempo').textContent = window.textoTempoCasa(p);
 
   // mostra botão editar só para a própria pessoa logada — essa mesma
@@ -25048,7 +25074,7 @@ function renderDashPessoal(p, user) {
   const seloEl = document.getElementById('dash-selo');
   if (cargo) {
     document.getElementById('dash-selo-emoji').textContent = emoji;
-    document.getElementById('dash-selo-cargo').textContent = cargo;
+    document.getElementById('dash-selo-cargo').textContent = exibirCargo(p);
     seloEl.style.display = 'inline-flex';
   } else {
     seloEl.style.display = 'none';
