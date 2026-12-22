@@ -2894,6 +2894,21 @@ input.pg-cel-input[type=number]{min-width:60px}
   </div>
 </div>
 
+<!-- MODAL PEDIR DATA DE NASCIMENTO — aparece em todo login enquanto a ficha
+     não tiver esse campo preenchido (ver carregarPerfil) -->
+<div id="modal-pedir-nascimento" style="display:none;position:fixed;inset:0;background:rgba(40,10,20,.55);backdrop-filter:blur(4px);z-index:600;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid var(--rosa);border-radius:12px;box-shadow:0 8px 40px rgba(196,57,107,.15);width:100%;max-width:420px;padding:28px 24px;position:relative">
+    <div style="font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:600;color:var(--text);margin-bottom:4px">🎂 Qual seu aniversário?</div>
+    <p style="font-family:'Crimson Pro',serif;font-size:.92rem;color:var(--text-dim);font-style:italic;margin-bottom:20px;line-height:1.6">Ainda não temos essa data na sua ficha — assim a casa não deixa de comemorar com você ✦</p>
+    <div style="margin-bottom:20px">
+      <label class="form-label">Data de nascimento</label>
+      <input type="date" class="form-input" id="pn-data-nascimento">
+    </div>
+    <button onclick="salvarDataNascimento()" style="width:100%;background:var(--rosa);border:none;border-radius:8px;color:#fff;font-family:'Cinzel',serif;font-size:.65rem;letter-spacing:.1em;font-weight:700;padding:12px;cursor:pointer">Salvar ✦</button>
+    <button onclick="document.getElementById('modal-pedir-nascimento').style.display='none'" style="width:100%;background:none;border:none;font-family:'Crimson Pro',serif;font-size:.85rem;color:var(--text-dim);cursor:pointer;margin-top:10px;font-style:italic">Pular por agora</button>
+  </div>
+</div>
+
 <!-- MODAL LOGIN -->
 <div id="login-overlay" class="overlay" onclick="if(event.target===this)closeLogin()">
   <div class="modal">
@@ -26031,9 +26046,17 @@ async function carregarPerfil(email, opts) {
     // camiseta — nesse caso o modal fica pendente pra próxima vez que
     // carregarPerfil rodar sem essa flag, já que primeiroLogin continua true
     // até ela de fato preencher ou pular o formulário)
-    if (perfilData.primeiroLogin && !perfilData.boasVindas?.comoConheceu && !suprimirBoasVindas) {
+    const vaiMostrarBoasVindas = perfilData.primeiroLogin && !perfilData.boasVindas?.comoConheceu && !suprimirBoasVindas;
+    if (vaiMostrarBoasVindas) {
       setTimeout(() => {
         document.getElementById('modal-boasvindas').style.display = 'flex';
+      }, 800);
+    } else if (!perfilData.dataNascimento) {
+      // pergunta em todo login em que a ficha ainda não tiver essa data — só
+      // não concorre com o modal de boas-vindas (prioridade pro primeiro
+      // login) pra não abrir os dois em cima um do outro
+      setTimeout(() => {
+        document.getElementById('modal-pedir-nascimento').style.display = 'flex';
       }, 800);
     }
     // guarda o uid no perfil (que é organizado por e-mail) — sem isso, a simulação de
@@ -26065,6 +26088,24 @@ window.salvarBoasVindas = async function() {
     ...perfilData,
     boasVindas: { comoConheceu, tempoFrequenta },
     solicitacao: `Boas-vindas: "${comoConheceu}" · "${tempoFrequenta}"`
+  };
+  await fetch('/api/perfil', {
+    method: 'POST',
+    headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload)
+  });
+  perfilData = payload;
+};
+
+window.salvarDataNascimento = async function() {
+  if (!currentUser) return;
+  const dataNascimento = document.getElementById('pn-data-nascimento').value;
+  document.getElementById('modal-pedir-nascimento').style.display = 'none';
+  if (!dataNascimento) return;
+  const payload = {
+    ...perfilData,
+    dataNascimento,
+    solicitacao: `Data de nascimento preenchida: ${dataNascimento}`
   };
   await fetch('/api/perfil', {
     method: 'POST',
