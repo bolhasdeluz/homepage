@@ -2858,6 +2858,25 @@ input.pg-cel-input[type=number]{min-width:60px}
   </div>
 </div>
 
+<!-- MODAL PEDIR PRIMEIRA VISITA — aparece em todo login enquanto a ficha não
+     tiver essa data (depois do de data de nascimento, nunca junto) -->
+<div id="modal-pedir-primeira-visita" style="display:none;position:fixed;inset:0;background:rgba(40,10,20,.55);backdrop-filter:blur(4px);z-index:600;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid var(--rosa);border-radius:12px;box-shadow:0 8px 40px rgba(196,57,107,.15);width:100%;max-width:420px;padding:28px 24px;position:relative">
+    <div style="font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:600;color:var(--text);margin-bottom:4px">📅 Quando foi sua primeira visita na casa?</div>
+    <p style="font-family:'Crimson Pro',serif;font-size:.92rem;color:var(--text-dim);font-style:italic;margin-bottom:20px;line-height:1.6">A primeira vez que você veio como assistência — pode ser só o mês e o ano, se não lembrar o dia certinho ✦</p>
+    <div style="margin-bottom:14px">
+      <label class="form-label">Mês e ano</label>
+      <input type="month" class="form-input" id="pv-mes-ano">
+    </div>
+    <div style="margin-bottom:20px">
+      <label class="form-label">Dia (se você souber)</label>
+      <input type="number" class="form-input" id="pv-dia" min="1" max="31" placeholder="opcional">
+    </div>
+    <button onclick="salvarPrimeiraVisita()" style="width:100%;background:var(--rosa);border:none;border-radius:8px;color:#fff;font-family:'Cinzel',serif;font-size:.65rem;letter-spacing:.1em;font-weight:700;padding:12px;cursor:pointer">Salvar ✦</button>
+    <button onclick="document.getElementById('modal-pedir-primeira-visita').style.display='none'" style="width:100%;background:none;border:none;font-family:'Crimson Pro',serif;font-size:.85rem;color:var(--text-dim);cursor:pointer;margin-top:10px;font-style:italic">Pular por agora</button>
+  </div>
+</div>
+
 <!-- MODAL LOGIN -->
 <div id="login-overlay" class="overlay" onclick="if(event.target===this)closeLogin()">
   <div class="modal">
@@ -25998,6 +26017,13 @@ async function carregarPerfil(email, opts) {
       setTimeout(() => {
         document.getElementById('modal-pedir-nascimento').style.display = 'flex';
       }, 800);
+    } else if (!perfilData.primeiraVisita) {
+      // mesma lógica, pra "primeira visita na casa" — só pergunta essa
+      // depois que a data de nascimento já estiver preenchida (ou pulada),
+      // pra nunca abrir dois popups de pergunta no mesmo login
+      setTimeout(() => {
+        document.getElementById('modal-pedir-primeira-visita').style.display = 'flex';
+      }, 800);
     }
     // guarda o uid no perfil (que é organizado por e-mail) — sem isso, a simulação de
     // admin não tem como saber o uid de ninguém, e não consegue puxar os dados reais
@@ -26028,6 +26054,30 @@ window.salvarBoasVindas = async function() {
     ...perfilData,
     boasVindas: { comoConheceu, tempoFrequenta },
     solicitacao: `Boas-vindas: "${comoConheceu}" · "${tempoFrequenta}"`
+  };
+  await fetch('/api/perfil', {
+    method: 'POST',
+    headers: cabecalhosUsuario({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload)
+  });
+  perfilData = payload;
+};
+
+// "YYYY-MM" (mês e ano, sempre) + dia opcional (1-31) → guarda "YYYY-MM-DD"
+// quando o dia é informado, ou só "YYYY-MM" quando não é — nunca inventa um
+// dia 01 só pra ter uma data "completa", porque isso mentiria sobre o que a
+// pessoa realmente sabe/lembra
+window.salvarPrimeiraVisita = async function() {
+  if (!currentUser) return;
+  const mesAno = document.getElementById('pv-mes-ano').value;
+  const dia = document.getElementById('pv-dia').value;
+  document.getElementById('modal-pedir-primeira-visita').style.display = 'none';
+  if (!mesAno) return;
+  const primeiraVisita = dia ? `${mesAno}-${String(dia).padStart(2, '0')}` : mesAno;
+  const payload = {
+    ...perfilData,
+    primeiraVisita,
+    solicitacao: `Primeira visita na casa preenchida: ${primeiraVisita}`
   };
   await fetch('/api/perfil', {
     method: 'POST',
