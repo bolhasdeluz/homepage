@@ -5416,6 +5416,8 @@ async function pwaInscreverPush() {
 
     <div style="font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.15em;text-transform:uppercase;color:var(--rosa);margin:16px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)">História</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
+      <div><label class="form-label">📅 Primeira Visita (mês/ano)</label><input type="month" class="form-input" id="cp-primeira_visita_mes"></div>
+      <div><label class="form-label">Primeira Visita — dia (se souber)</label><input type="number" min="1" max="31" class="form-input" id="cp-primeira_visita_dia" placeholder="opcional"></div>
       <div><label class="form-label">Data de Entrada</label><input type="date" class="form-input" id="cp-data_entrada"></div>
       <div><label class="form-label">Guia Chefe</label><input type="text" class="form-input" id="cp-guia_chefe" placeholder="Nome do guia chefe"></div>
       <div><label class="form-label">Apronte</label><input type="date" class="form-input" id="cp-apronte"></div>
@@ -8042,7 +8044,7 @@ function popularSelectMadrinha(selectId, valorAtual) {
 function abrirCriarPerfil(emailParaEditar) {
   const listaPronta = carregarListaNomesCasa();
   // limpar campos
-  ['email','nome','cargo','data_nascimento','telefone'].forEach(f => { const el = document.getElementById('cp-'+f); if(el) el.value = ''; });
+  ['email','nome','cargo','data_nascimento','telefone','primeira_visita_mes','primeira_visita_dia'].forEach(f => { const el = document.getElementById('cp-'+f); if(el) el.value = ''; });
   Object.values(cpCampos).flat().forEach(k => { const el = document.getElementById('cp-'+k); if(el) el.value = ''; });
   document.getElementById('cp-status').textContent = '';
   document.getElementById('cp-email').disabled = false;
@@ -8088,6 +8090,12 @@ function preencherFormPerfil(p) {
   if (p.emoji) document.getElementById('cp-emoji').value = p.emoji;
   if (p.dataNascimento) document.getElementById('cp-data_nascimento').value = p.dataNascimento;
   if (p.telefone) document.getElementById('cp-telefone').value = p.telefone;
+  // "primeiraVisita" guarda "YYYY-MM" (sem dia) ou "YYYY-MM-DD" (com dia) —
+  // separa de volta pros dois campos (mês/ano sempre tem 7 caracteres)
+  if (p.primeiraVisita) {
+    document.getElementById('cp-primeira_visita_mes').value = p.primeiraVisita.slice(0, 7);
+    if (p.primeiraVisita.length > 7) document.getElementById('cp-primeira_visita_dia').value = parseInt(p.primeiraVisita.slice(8, 10), 10);
+  }
   if (document.getElementById('cp-pronome_masculino')) document.getElementById('cp-pronome_masculino').checked = !!p.pronomeMasculino;
   Object.entries(cpCampos).forEach(([grupo, keys]) => {
     const dados = p[grupo] || {};
@@ -8121,6 +8129,12 @@ async function salvarPerfilAdmin() {
     grupo: document.getElementById('cp-grupo').value || 'visitante',
     emoji: document.getElementById('cp-emoji').value.trim(),
     dataNascimento: document.getElementById('cp-data_nascimento').value || '',
+    primeiraVisita: (() => {
+      const mes = document.getElementById('cp-primeira_visita_mes').value;
+      const dia = document.getElementById('cp-primeira_visita_dia').value;
+      if (!mes) return '';
+      return dia ? `${mes}-${String(dia).padStart(2, '0')}` : mes;
+    })(),
     telefone: document.getElementById('cp-telefone').value.trim(),
     pronomeMasculino: document.getElementById('cp-pronome_masculino')?.checked || false,
     historia: { ...(base.historia || {}) },
