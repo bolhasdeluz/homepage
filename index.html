@@ -7986,7 +7986,9 @@ function abrirLinhaDoTempoDaFicha() {
   if (!overlay) return;
   overlay.style.display = 'flex';
   document.body.style.overflow = 'hidden';
-  renderTimeline(mfPerfilAtual, 'dash-timeline');
+  // renderTimeline mora no <script type="module"> do Firebase — só é
+  // alcançável daqui (script clássico) via window
+  window.renderTimeline?.(mfPerfilAtual, 'dash-timeline');
 }
 window.abrirLinhaDoTempoDaFicha = abrirLinhaDoTempoDaFicha;
 function mfTab(tab, btn) {
@@ -23169,6 +23171,9 @@ function renderTimeline(p, elId) {
       ${itensHtml}
     </div>`;
 }
+// exposta globalmente — chamada também pelo botão "Linha do Tempo" da Ficha
+// (Quadro da Corrente), que mora num <script> clássico fora deste módulo
+window.renderTimeline = renderTimeline;
 
 // ── LINHA DO TEMPO GERAL (admin) — junta a história de todas as filhas
 // da casa (mesmos eventos da Linha do Tempo pessoal, via extrairEventosPessoa)
