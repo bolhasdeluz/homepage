@@ -1781,6 +1781,13 @@ body{padding-bottom:62px} /* espaço para o footer fixo na base */
 }
 @keyframes gpTrilhaPulo{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-10px)}}
 .gp-trilha-peninha.pulando{animation:gpTrilhaPulo .5s ease}
+/* avatar de cada pessoa caminhando na Trilha de Aprendizado (em vez da Peninha) — mesma
+   boneca de papel usada em "Personalizar avatar" e no terreirinho, ver avMontarBonecaEm */
+.ta-avatar-caminhante{
+  position:absolute;width:40px;height:58px;z-index:2;
+  transform:translateX(-50%);filter:drop-shadow(0 2px 4px rgba(0,0,0,.2));
+}
+.ta-avatar-caminhante.pulando{animation:gpTrilhaPulo .5s ease}
 .gp-trilha-bonus{
   margin-top:1.2rem;text-align:center;background:var(--gp-gold-fundo);border:1px solid var(--gp-gold-destaque);
   border-radius:10px;padding:10px;font-size:11.5px;color:var(--gp-gold-destaque);font-weight:600;
@@ -13921,10 +13928,11 @@ window.textosFecharTrilhaAprendizado = textosFecharTrilhaAprendizado;
 
 // mapa visual (em vez de lista): cada texto é uma pedra numerada numa
 // trilha em ziguezague, igual à trilha de jogos da Terreirinha (mesmas
-// classes gp-trilha-*, reaproveitando o visual que já existe) — a Peninha
-// fica parada no primeiro texto ainda não lido, "caminhando" por ele
-// conforme a pessoa marca os textos como lidos
-function textosRenderTrilhaAprendizado() {
+// classes gp-trilha-*, reaproveitando o visual que já existe) — o avatar
+// da própria pessoa (mesma boneca de "Personalizar avatar"/terreirinho,
+// ver avMontarBonecaEm) fica parado no primeiro texto ainda não lido,
+// "caminhando" por ele conforme a pessoa marca os textos como lidos
+async function textosRenderTrilhaAprendizado() {
   const itens = textosTrilhaAprendizadoItens();
   const lidos = itens.filter(t => textosLida(t.id)).length;
   const pct = itens.length ? Math.round(lidos / itens.length * 100) : 0;
@@ -13972,17 +13980,19 @@ function textosRenderTrilhaAprendizado() {
     y += ROW_H;
   });
 
-  html += `<img class="gp-trilha-peninha" id="ta-peninha" src="assets/peninha.png" alt="Peninha caminhando pela trilha" style="top:${alvoY - 34}px;left:${alvoX}%">`;
+  html += `<div class="ta-avatar-caminhante" id="ta-peninha" style="top:${alvoY - 46}px;left:${alvoX}%"></div>`;
 
   mapa.style.height = (y + 10) + 'px';
   mapa.innerHTML = html;
 
   const alvoEl = document.getElementById(`ta-no-${alvoIndice}`);
-  const peninha = document.getElementById('ta-peninha');
+  const avatarEl = document.getElementById('ta-peninha');
   if (alvoEl) requestAnimationFrame(() => alvoEl.scrollIntoView({ block: 'center' }));
-  if (peninha) {
-    peninha.classList.add('pulando');
-    setTimeout(() => peninha.classList.remove('pulando'), 500);
+  if (avatarEl) {
+    await avCarregarEscolhasSalvas();
+    await avMontarBonecaEm(avatarEl, avEscolhas);
+    avatarEl.classList.add('pulando');
+    setTimeout(() => avatarEl.classList.remove('pulando'), 500);
   }
 }
 
