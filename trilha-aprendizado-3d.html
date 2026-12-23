@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trilha de Aprendizado 3D</title>
+<style>
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(120% 90% at 50% 20%,#5a3f6e 0%,#2e2752 55%,#1c1838 100%)}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#lab{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#wait{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font:600 14px Nunito,system-ui,sans-serif;text-align:center;padding:20px}
+.tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:rgba(255,250,242,.92);color:#3a2a24;font:700 10.5px Nunito,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(20,10,40,.2);pointer-events:none;transform:translate(-50%,-100%);will-change:transform}
+.tag.me{background:#c8553d;color:#fff}
+</style>
+</head>
+<body>
+<div id="wait">Preparando a trilha…</div>
+<canvas id="cv" aria-label="Trilha 3D — cada bonequinho é alguém da casa, andando até onde já leu"></canvas>
+<div id="lab"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const primeiroNome=n=>(n||'').trim().split(/\s+/)[0]||'';
+const TAU=Math.PI*2,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// mesma aparência padrão determinística usada em functions/api/perfil.js
+// (giraAvatarEfetivo) — só entra em jogo se por acaso chegar alguém sem
+// giraAvatar válido (não deveria, já que o index.html já pede os dados pra
+// /api/perfil?gira=1, que sempre preenche um padrão)
+function giraPadrao(nome){
+  return {pele:'#e0ac82',roupa:'#ffffff',guia:'#ffffff',cab:'torco',cabelo:'#2b1d17',veste:'saia'};
+}
+function giraValido(g){
+  const HEX=/^#[0-9a-fA-F]{6}$/;
+  return !!g && HEX.test(g.pele) && HEX.test(g.roupa) && HEX.test(g.guia) && HEX.test(g.cabelo||'') && g.cab && g.veste;
+}
+
+if(!window.THREE){$('#wait').textContent='Não consegui carregar o 3D. Recarregue a página.'}else{
+const cv=$('#cv'),lab=$('#lab');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const S=new THREE.Scene();
+const C=new THREE.PerspectiveCamera(34,1,.5,300);
+let ctl=null;
+if(THREE.OrbitControls){ctl=new THREE.OrbitControls(C,cv);ctl.enableDamping=true;ctl.maxPolarAngle=1.3;ctl.minPolarAngle=.35;ctl.minDistance=2.5;ctl.maxDistance=60;ctl.enablePan=true;ctl.screenSpacePanning=true;
+ ctl.touches.ONE=THREE.TOUCH.PAN;ctl.touches.TWO=THREE.TOUCH.DOLLY_ROTATE;
+ ctl.mouseButtons.LEFT=THREE.MOUSE.PAN;ctl.mouseButtons.RIGHT=THREE.MOUSE.ROTATE;}
+S.add(new THREE.HemisphereLight(0xfff1dd,0x5a4060,.6));
+const key=new THREE.DirectionalLight(0xffe2b8,.8);key.position.set(10,22,14);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-18,right:18,top:34,bottom:-6,far:70});key.shadow.bias=-.0006;S.add(key);
+
+const MC={};const M=c=>MC[c]||(MC[c]=new THREE.MeshStandardMaterial({color:c,roughness:.8}));
+const G={sph:new THREE.SphereGeometry(1,20,14),box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(1,1,1,20),cone:new THREE.ConeGeometry(1,1,20)};
+function mk(geo,mat,x,y,z,par){const m=new THREE.Mesh(geo,typeof mat==='string'?M(mat):mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;par.add(m);return m}
+const sph=(r,c,x,y,z,p)=>{const m=mk(G.sph,c,x,y,z,p);m.scale.setScalar(r);return m};
+const cyl=(r,h,c,x,y,z,p)=>{const m=mk(G.cyl,c,x,y,z,p);m.scale.set(r,h,r);return m};
+
+// chão da trilha: uma faixa comprida (não a roda redonda da Nossa
+// Terreirinha, já que aqui é um caminho, não uma roda) com os mesmos tons
+// terrosos do terreiro de lá
+const PASSO_Z=2.4; // distância entre cada "pedra"/checkpoint, no eixo Z
+const JITTER_X=[0,.55,-.55,.3,-.3]; // ziguezague leve só pra não ficar robótico
+function xDoIndice(i){return JITTER_X[i%JITTER_X.length]}
+
+let N=1; // total de textos — vem da mensagem; refeito em aplicarDados()
+let comprimento=PASSO_Z;
+const chao=new THREE.Group();S.add(chao);
+const marcos=new THREE.Group();S.add(marcos);
+const marcoObjs=[]; // {mesh,indice}
+
+function montarCenario(total){
+  chao.clear();marcos.clear();marcoObjs.length=0;
+  N=Math.max(1,total);
+  comprimento=(N-1)*PASSO_Z+6;
+  const faixa=new THREE.Mesh(new THREE.BoxGeometry(5.2,.6,comprimento+6),M('#cdb08e'));
+  faixa.position.set(0,-.3,comprimento/2-3);faixa.receiveShadow=true;chao.add(faixa);
+  const borda=new THREE.Mesh(new THREE.BoxGeometry(5.6,.3,comprimento+6.4),M('#b98f6a'));
+  borda.position.set(0,-.55,comprimento/2-3);chao.add(borda);
+  for(let i=0;i<N;i++){
+    const x=xDoIndice(i),z=i*PASSO_Z;
+    const pedra=mk(new THREE.CylinderGeometry(.42,.48,.5,18),'#fbf6ec',x,.27,z,marcos);
+    const aro=new THREE.Mesh(new THREE.TorusGeometry(.42,.05,10,24),new THREE.MeshStandardMaterial({color:'#e9b949',roughness:.4,metalness:.2}));
+    aro.rotation.x=Math.PI/2;aro.position.set(x,.54,z);marcos.add(aro);
+    pedra.userData.marcoIndice=i;aro.userData.marcoIndice=i;
+    marcoObjs.push(pedra,aro);
+  }
+}
+
+// boneco — mesma geometria/cores do build() de nossa-terreirinha.html (sem
+// gestos/ações, já que aqui ninguém "faz" nada, só caminha e fica parado)
+const shMat=new THREE.MeshBasicMaterial({color:'#2a1a20',transparent:true,opacity:.18});
+function build(d){
+  const root=new THREE.Group(),spin=new THREE.Group(),body=new THREE.Group();root.add(spin);spin.add(body);
+  const sh=new THREE.Mesh(new THREE.CircleGeometry(.85,24),shMat);sh.rotation.x=-Math.PI/2;sh.position.y=.02;root.add(sh);
+  const g=d.giraAvatar;
+  let skirt;
+  if(g.veste==='calca'){skirt=mk(new THREE.CylinderGeometry(.38,.43,.5,28),g.roupa,0,1.06,0,body);{const w=mk(new THREE.TorusGeometry(.41,.035,8,28),g.guia==='#ffffff'?'#c8a27a':g.guia,0,.86,0,body);w.rotation.x=Math.PI/2}
+   const lc='#'+new THREE.Color(g.roupa).lerp(new THREE.Color('#7d7268'),.16).getHexString();
+   [-1,1].forEach(x=>{mk(new THREE.CylinderGeometry(.15,.16,.86,16),lc,x*.2,.45,0,body);const p=sph(.14,g.pele,x*.2,.05,.08,body);p.scale.set(.13,.07,.2)})}
+  else skirt=mk(new THREE.CylinderGeometry(.36,.8,1.1,28),g.roupa,0,.55,0,body);
+  const tor=sph(.42,g.roupa,0,1.3,0,body);tor.scale.set(.42,.44,.37);
+  const gu=mk(new THREE.TorusGeometry(.3,.05,8,28),g.guia,0,1.47,.07,body);gu.rotation.x=Math.PI/2-.45;
+  const gu2=mk(new THREE.TorusGeometry(.36,.04,8,28),g.guia==='#ffffff'?'#c8a27a':'#ffffff',0,1.38,.12,body);gu2.rotation.x=Math.PI/2-.55;
+  sph(.44,g.pele,0,1.98,0,body);
+  sph(.055,'#2a1a14',-.15,2.03,.4,body);sph(.055,'#2a1a14',.15,2.03,.4,body);
+  sph(.075,'#e07f6e',-.26,1.92,.35,body);sph(.075,'#e07f6e',.26,1.92,.35,body);
+  const mouth=sph(.065,'#6a2a22',0,1.86,.42,body);mouth.scale.set(.07,.025,.04);
+  if(g.cab==='torco'){const t=mk(new THREE.SphereGeometry(.47,22,12,0,TAU,0,Math.PI*.5),g.roupa,0,2.02,-.02,body);t.rotation.x=-.25;sph(.14,g.roupa,-.1,2.47,.12,body);sph(.14,g.roupa,.1,2.47,.12,body)}
+  else if(g.cab==='coque'){const t=mk(new THREE.SphereGeometry(.455,22,12,0,TAU,0,Math.PI*.48),g.cabelo,0,2.0,-.03,body);t.rotation.x=-.3;sph(.2,g.cabelo,0,2.36,-.3,body)}
+  else if(g.cab==='curto'){const t=mk(new THREE.SphereGeometry(.46,22,12,0,TAU,0,Math.PI*.42),g.cabelo,0,2.0,-.02,body);t.rotation.x=-.2}
+  else if(g.cab==='longo'){const t=mk(new THREE.SphereGeometry(.48,22,14,0,TAU,0,Math.PI*.52),g.cabelo,0,2.02,-.03,body);t.rotation.x=-.2;
+   const m=sph(1,g.cabelo,0,1.55,-.25,body);m.scale.set(.48,.8,.4)}
+  else{sph(.54,g.cabelo,0,2.18,-.24,body)}
+  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.42,1.42,0);body.add(p);const a=mk(G.cyl,g.roupa,0,-.28,0,p);a.scale.set(.1,.56,.1);const h=new THREE.Group();h.position.y=-.6;p.add(h);sph(.11,g.pele,0,0,0,h);return{p,h}});
+  const b={d,root,spin,body,skirt,mouth,aL:arms[0].p,aR:arms[1].p,ph:Math.random()*10};
+  root.traverse(o=>o.userData.bid=d.id);S.add(root);return b
+}
+
+// brilho no chão embaixo do boneco da própria pessoa, igual à Nossa
+// Terreirinha — ajuda a se achar entre vários bonecos na trilha
+const meuGlowMat=new THREE.MeshBasicMaterial({color:'#4deaff',transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending});
+const meuGlow=new THREE.Mesh(new THREE.RingGeometry(.5,.85,40),meuGlowMat);meuGlow.rotation.x=-Math.PI/2;meuGlow.position.y=.03;meuGlow.visible=false;S.add(meuGlow);
+
+const BS=new Map();
+let meuId=null;
+
+function posicaoNaTrilha(trilhaLidos){
+  // posição = quantidade lida, truncada ao último índice (0-based) — quem já
+  // leu tudo fica parado na última pedra, nunca "depois" dela
+  const idx=Math.max(0,Math.min(N-1,trilhaLidos||0));
+  return {x:xDoIndice(idx),z:idx*PASSO_Z,idx};
+}
+
+function aplicarDados(dados){
+  montarCenario(dados.total);
+  meuId=dados.meuId;
+  const ids=new Set(dados.pessoas.map(p=>p.id));
+  for(const[id,b]of BS)if(!ids.has(id)){S.remove(b.root);b.tag.remove();BS.delete(id)}
+  dados.pessoas.forEach(p=>{
+    const giraAvatar=giraValido(p.giraAvatar)?p.giraAvatar:giraPadrao(p.nome);
+    let b=BS.get(p.id);
+    if(!b){
+      b=build({id:p.id,giraAvatar});
+      b.tag=document.createElement('div');b.tag.className='tag'+(p.id===meuId?' me':'');
+      b.tag.innerHTML='<span></span>';b.tag.querySelector('span').textContent=primeiroNome(p.nome)||'Sem nome';
+      lab.append(b.tag);
+      BS.set(p.id,b);
+    }
+    const pos=posicaoNaTrilha(p.trilhaLidos);
+    b.tx=pos.x;b.tz=pos.z;
+    if(b.root.position.lengthSq()===0)b.root.position.set(pos.x,0,pos.z);
+  });
+  $('#wait').remove();
+  enquadrar();
+}
+
+function enquadrar(){
+  // a trilha pode ser bem comprida (uma pedra por texto) — em vez de tentar
+  // caber ela inteira na tela, a câmera já abre focada na própria posição
+  // (o que interessa de cara: "cadê eu, quem tá por perto"); dá pra arrastar/
+  // dar zoom (OrbitControls) pra explorar o resto da trilha depois
+  const meuB=meuId&&BS.get(meuId);
+  const alvoZ=meuB?meuB.tz:0;
+  if(ctl){ctl.target.set(0,1,alvoZ);ctl.update();}
+  C.position.set(0,6,alvoZ-7);
+  if(!ctl)C.lookAt(0,1,alvoZ);
+}
+
+// clique/toque: só nas pedras (marcos) — abre o texto correspondente na
+// página principal, via postMessage (ver index.html, textosRenderTrilhaAprendizado)
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+cv.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,C);
+  const acertos=ray.intersectObjects(marcoObjs,false);
+  if(!acertos.length)return;
+  const indice=acertos[0].object.userData.marcoIndice;
+  if(typeof indice==='number')window.parent.postMessage({type:'trilha3d-abrir-texto',indice},location.origin);
+});
+
+function size(){R.setSize(innerWidth,innerHeight,false);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(document.body);
+size();
+
+const clock=new THREE.Clock(),v=new THREE.Vector3();
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime;
+  for(const b of BS.values()){
+    const r=b.root;
+    r.position.x+=(b.tx-r.position.x)*.08;r.position.z+=(b.tz-r.position.z)*.08;
+    // balanço simples de "parada" (sem gesto nenhum, já que aqui ninguém age)
+    const t=RM?b.ph:T+b.ph;
+    b.body.position.y=RM?0:Math.sin(t*1.6)*.02;
+    v.copy(r.position);v.y=3.1;v.project(C);
+    const x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight,vis=v.z<1;
+    b.tag.style.display=vis?'flex':'none';
+    b.tag.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
+  }
+  const meuB=meuId&&BS.get(meuId);
+  if(meuB){meuGlow.visible=true;meuGlow.position.x=meuB.root.position.x;meuGlow.position.z=meuB.root.position.z;
+   meuGlowMat.opacity=.75+(RM?0:.2*Math.sin(T*3));meuGlow.rotation.z=RM?0:T*.15}
+  else meuGlow.visible=false;
+  if(ctl)ctl.update();
+  R.render(S,C);
+}
+frame();
+
+window.addEventListener('message',(ev)=>{
+  if(ev.origin!==location.origin)return;
+  const msg=ev.data;
+  if(!msg||typeof msg!=='object')return;
+  if(msg.type==='trilha3d-dados')aplicarDados(msg);
+});
+window.parent.postMessage({type:'trilha3d-pronta'},location.origin);
+}
+}
+</script>
+</body>
+</html>
