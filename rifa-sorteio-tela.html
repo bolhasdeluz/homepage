@@ -44,6 +44,10 @@ html,body{height:100%;margin:0;overflow:hidden;font-family:Nunito,system-ui,sans
 #premio-titulo{font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(11px,4.4cqw,26px);line-height:1.15;color:var(--verde)}
 #premio-desc{font-weight:700;color:var(--coral);font-size:clamp(9px,2.6cqw,16px);line-height:1.2}
 #aguardando{font-weight:800;font-size:clamp(9px,2.6cqw,15px);color:var(--verde);display:flex;align-items:center;gap:8px;opacity:.8}
+#btn-sortear-real{margin-top:.6cqh;background:var(--verde);color:#fff6e6;border:0;border-radius:999px;
+  padding:.6cqh 2.4cqw;font-weight:800;font-family:Nunito,sans-serif;font-size:clamp(9px,2.3cqw,14px);
+  cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.18)}
+#btn-sortear-real:active{transform:scale(.97)}
 .pulso{width:8px;height:8px;border-radius:50%;background:var(--coral);animation:pulso 1.4s ease-in-out infinite;flex:none}
 @keyframes pulso{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 
@@ -109,6 +113,7 @@ html,body{height:100%;margin:0;overflow:hidden;font-family:Nunito,system-ui,sans
         <div id="premio-titulo">Carregando a rifa…</div>
         <div id="premio-desc"></div>
         <div id="aguardando"><span class="pulso"></span> Aguardando o sorteio…</div>
+        <button id="btn-sortear-real" class="oculto">🎲 Sortear</button>
       </div>
 
       <div id="painel">
@@ -283,6 +288,37 @@ addEventListener('resize', () => { clearTimeout(resizeDebounce); resizeDebounce 
 let ultimoCount = null;
 let fila = [];
 let animando = false;
+let rotuloProximoSorteio = 'o próximo prêmio';
+let senhaAdminRifa = sessionStorage.getItem('rifaSorteioSenha') || '';
+
+/* =================== sortear de verdade direto desta tela ===================
+   Pra quando não vai ter uma 2ª tela — a Anna transmite/espelha essa mesma
+   tela e sorteia tocando aqui, sem precisar abrir o Painel Admin em outro
+   lugar. Pede a senha de admin (a mesma do site) só na primeira vez. */
+async function sortearAgora(){
+  if (animando) return;
+  if (!senhaAdminRifa) {
+    senhaAdminRifa = (prompt('Senha de admin pra sortear:') || '').trim();
+    if (!senhaAdminRifa) return;
+    sessionStorage.setItem('rifaSorteioSenha', senhaAdminRifa);
+  }
+  if (!confirm(`Sortear ${rotuloProximoSorteio} agora? Essa ação não pode ser desfeita.`)) return;
+  try {
+    const res = await fetch(RIFA_API, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': senhaAdminRifa },
+      body: JSON.stringify({ acao: 'sortear' }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) { sessionStorage.removeItem('rifaSorteioSenha'); senhaAdminRifa = ''; }
+      alert(data.error || 'Não consegui sortear.');
+      return;
+    }
+    await carregar(); // já detecta o vencedor novo e dispara a animação
+  } catch (e) { alert('Não consegui sortear — tenta de novo.'); }
+}
+$('#btn-sortear-real').addEventListener('click', sortearAgora);
 
 async function carregar(){
   let r;
@@ -297,6 +333,10 @@ async function carregar(){
   const premiosArr = Array.isArray(r.premios) ? r.premios : [];
   const premioProximo = premiosArr[vencedores.length] || r.premio || '';
   $('#premio-desc').textContent = premioProximo ? `Próximo: ${ordinal(vencedores.length + 1)} prêmio — ${premioProximo}` : '';
+  rotuloProximoSorteio = premioProximo ? `o ${ordinal(vencedores.length + 1)} prêmio${premioProximo ? ' (' + premioProximo + ')' : ''}` : 'o próximo prêmio';
+  const btnSortear = $('#btn-sortear-real');
+  btnSortear.textContent = premioProximo ? `🎲 Sortear: ${ordinal(vencedores.length + 1)} prêmio` : '🎲 Sortear';
+  btnSortear.classList.remove('oculto');
   ajustarTextosDaCena();
 
   if (ultimoCount === null) {
