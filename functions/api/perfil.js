@@ -424,7 +424,11 @@ export async function onRequest(context) {
         // frente, ogaygua atrás) — é um cargo público da casa, não é dado
         // sensível, só pra separar as duas fileiras na mesa de apoio
         const subPapel = papel === 'cambona' ? (p.cargo || '').trim().toLowerCase() : null;
-        return { id: hashEstavel(p.email).toString(36), nome: p.nome, papel, subPapel, giraAvatar };
+        // trilhaLidos: só a CONTAGEM de textos já lidos (nunca quais) — usado
+        // pra posicionar o boneco de cada pessoa na Trilha de Aprendizado 3D
+        // (trilha-aprendizado-3d.html); ver perfilData.textosLidos no index.html
+        const trilhaLidos = p.textosLidos ? Object.keys(p.textosLidos).length : 0;
+        return { id: hashEstavel(p.email).toString(36), nome: p.nome, papel, subPapel, giraAvatar, trilhaLidos };
       });
     return new Response(JSON.stringify(bonecos), { status: 200, headers: CORS });
   }

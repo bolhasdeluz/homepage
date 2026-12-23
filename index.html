@@ -1781,13 +1781,6 @@ body{padding-bottom:62px} /* espaço para o footer fixo na base */
 }
 @keyframes gpTrilhaPulo{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-10px)}}
 .gp-trilha-peninha.pulando{animation:gpTrilhaPulo .5s ease}
-/* avatar de cada pessoa caminhando na Trilha de Aprendizado (em vez da Peninha) — mesma
-   boneca de papel usada em "Personalizar avatar" e no terreirinho, ver avMontarBonecaEm */
-.ta-avatar-caminhante{
-  position:absolute;width:40px;height:58px;z-index:2;
-  transform:translateX(-50%);filter:drop-shadow(0 2px 4px rgba(0,0,0,.2));
-}
-.ta-avatar-caminhante.pulando{animation:gpTrilhaPulo .5s ease}
 .gp-trilha-bonus{
   margin-top:1.2rem;text-align:center;background:var(--gp-gold-fundo);border:1px solid var(--gp-gold-destaque);
   border-radius:10px;padding:10px;font-size:11.5px;color:var(--gp-gold-destaque);font-weight:600;
@@ -5281,11 +5274,12 @@ async function pwaInscreverPush() {
 <!-- MODAL TRILHA DE APRENDIZADO — sequência fixa (Normas, Doutrina, Instrução
      e Reflexão) com progresso de leitura salvo na própria ficha -->
 <div id="textos-trilha-aprendizado-overlay" onclick="if(event.target===this)textosFecharTrilhaAprendizado()" style="display:none;position:fixed;inset:0;background:rgba(40,10,20,.65);backdrop-filter:blur(4px);z-index:500;align-items:flex-start;justify-content:center;padding:16px">
-  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid var(--rosa);border-radius:12px;box-shadow:0 8px 40px rgba(196,57,107,.2);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:20px;position:relative;margin-top:20px">
+  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid var(--rosa);border-radius:12px;box-shadow:0 8px 40px rgba(196,57,107,.2);width:100%;max-width:760px;max-height:92vh;overflow-y:auto;padding:20px;position:relative;margin-top:20px">
     <button onclick="textosFecharTrilhaAprendizado()" style="position:absolute;top:12px;right:14px;background:none;border:1px solid var(--border);color:var(--text-dim);width:28px;height:28px;border-radius:5px;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;z-index:2">✕</button>
     <div style="font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:600;color:var(--text);margin-bottom:4px">🧭 Trilha de Aprendizado</div>
     <p style="font-family:'Crimson Pro',serif;font-size:.82rem;color:var(--text-dim);font-style:italic;margin-bottom:10px">Normas, Doutrina, Instrução e Reflexão da casa, em ordem — do começo ao fim.</p>
     <div id="ta-progresso-texto" style="font-family:'Cinzel',serif;font-size:.68rem;font-weight:700;letter-spacing:.06em;color:var(--rosa);text-align:center;margin-bottom:6px"></div>
+    <p style="font-family:'Crimson Pro',serif;font-size:.72rem;color:var(--text-dim);text-align:center;font-style:italic;margin:0 0 8px">Arraste pra olhar em volta · toque numa pedra pra abrir o texto</p>
     <div id="ta-mapa" style="position:relative;overflow:hidden"></div>
   </div>
 </div>
@@ -13916,12 +13910,13 @@ function textosFecharTrilhaAprendizado() {
 }
 window.textosFecharTrilhaAprendizado = textosFecharTrilhaAprendizado;
 
-// mapa visual (em vez de lista): cada texto é uma pedra numerada numa
-// trilha em ziguezague, igual à trilha de jogos da Terreirinha (mesmas
-// classes gp-trilha-*, reaproveitando o visual que já existe) — o avatar
-// da própria pessoa (mesma boneca de "Personalizar avatar"/terreirinho,
-// ver avMontarBonecaEm) fica parado no primeiro texto ainda não lido,
-// "caminhando" por ele conforme a pessoa marca os textos como lidos
+// mapa 3D (em vez do mapa 2D em ziguezague de antes): mesmo motor Three.js
+// e mesmo visual da Nossa Terreirinha (nossa-terreirinha.html) — só que em
+// vez da roda social, os bonecos (o da própria pessoa + o de quem mais já
+// leu pelo menos 1 texto) caminham ao longo da trilha, parados na posição
+// correspondente a quantos textos cada um já leu. Mora num <iframe> à parte
+// (trilha-aprendizado-3d.html) porque carrega o Three.js, que não precisa
+// pesar na página toda — só quando a Trilha é aberta de verdade
 async function textosRenderTrilhaAprendizado() {
   const itens = textosTrilhaAprendizadoItens();
   const lidos = itens.filter(t => textosLida(t.id)).length;
@@ -13936,55 +13931,75 @@ async function textosRenderTrilhaAprendizado() {
     return;
   }
 
-  const ROW_H = 46;   // distância vertical entre cada pedra
-  const LABEL_H = 40; // altura reservada pro rótulo de categoria
-  const PAD_TOP = 24;
-  const X_CICLO = [26, 50, 74, 50]; // esquerda/centro/direita/centro, em %
+  // recria o iframe do zero a cada abertura — sem isso, reabrir a Trilha
+  // reaproveitaria uma cena 3D "velha", já com os bonecos na posição antiga
+  mapa.style.cssText = 'position:relative;overflow:hidden;height:min(60vh,460px);border-radius:12px';
+  mapa.innerHTML = '';
+  textosTrilha3dPronta = false; // o iframe novo ainda não avisou "pronto" — só o DELE conta
+  const iframe = document.createElement('iframe');
+  iframe.id = 'ta-iframe-3d';
+  iframe.title = 'Trilha de Aprendizado em 3D — mesma Nossa Terreirinha, cada um caminhando até onde já leu';
+  iframe.style.cssText = 'width:100%;height:100%;border:0;display:block';
+  iframe.src = 'trilha-aprendizado-3d.html';
+  mapa.appendChild(iframe);
 
-  let alvoIndice = itens.findIndex(t => !textosLida(t.id));
-  if (alvoIndice < 0) alvoIndice = itens.length - 1; // tudo lido — Peninha comemora no fim da trilha
+  let pessoas = [];
+  try {
+    const res = await fetch('/api/perfil?gira=1');
+    if (res.ok) pessoas = await res.json();
+  } catch (e) { /* segue só com a própria pessoa, mesmo sem conseguir a lista pública */ }
 
-  let y = PAD_TOP;
-  let xi = 0;
-  let categoriaAtual = null;
-  let alvoX = 50, alvoY = PAD_TOP;
+  const meuId = currentUser?.email ? textosHashEstavel(currentUser.email.toLowerCase()) : null;
+  const outras = pessoas.filter(p => p.id !== meuId && (p.trilhaLidos || 0) > 0);
+  const minhaEntrada = {
+    id: meuId || 'eu',
+    nome: perfilData?.nome || 'Você',
+    giraAvatar: perfilData?.giraAvatar || null,
+    trilhaLidos: lidos,
+    souEu: true,
+  };
 
-  let html = `<div style="position:absolute;left:50%;top:0;bottom:0;width:3px;transform:translateX(-50%);z-index:0;background:repeating-linear-gradient(180deg,var(--border) 0 8px,transparent 8px 16px)"></div>`;
-
-  itens.forEach((t, i) => {
-    if (t.categoria !== categoriaAtual) {
-      categoriaAtual = t.categoria;
-      const c = TEXTOS_CATEGORIAS.find(x => x.id === categoriaAtual);
-      html += `<div style="position:absolute;top:${y}px;left:0;right:0;text-align:center;z-index:1">
-        <span style="display:inline-block;background:#fff;border:1px solid var(--border);border-radius:20px;padding:4px 14px;font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:${c?.cor || 'var(--text-dim)'}">${c?.label || categoriaAtual}</span>
-      </div>`;
-      y += LABEL_H;
-    }
-    const lida = textosLida(t.id);
-    const xPct = X_CICLO[xi % X_CICLO.length];
-    xi++;
-    if (i === alvoIndice) { alvoX = xPct; alvoY = y; }
-    html += `<div class="gp-trilha-passo${lida ? ' feito' : ''}" id="ta-no-${i}" style="position:absolute;top:${y}px;left:${xPct}%;transform:translate(-50%,-50%);gap:0">
-      <button class="gp-trilha-pedra" onclick="textosAbrirDaTrilhaAprendizado('${t.id}')" title="${calEsc(t.titulo)}" style="font-family:'Cinzel',serif;font-size:.6rem;font-weight:700">${i + 1}</button>
-    </div>`;
-    y += ROW_H;
-  });
-
-  html += `<div class="ta-avatar-caminhante" id="ta-peninha" style="top:${alvoY - 46}px;left:${alvoX}%"></div>`;
-
-  mapa.style.height = (y + 10) + 'px';
-  mapa.innerHTML = html;
-
-  const alvoEl = document.getElementById(`ta-no-${alvoIndice}`);
-  const avatarEl = document.getElementById('ta-peninha');
-  if (alvoEl) requestAnimationFrame(() => alvoEl.scrollIntoView({ block: 'center' }));
-  if (avatarEl) {
-    await avCarregarEscolhasSalvas();
-    await avMontarBonecaEm(avatarEl, avEscolhas);
-    avatarEl.classList.add('pulando');
-    setTimeout(() => avatarEl.classList.remove('pulando'), 500);
+  textosTrilha3dDados = { total: itens.length, meuId: minhaEntrada.id, pessoas: [minhaEntrada, ...outras] };
+  // se o iframe recém-criado já tiver avisado "pronto" antes desse fetch
+  // terminar (pouco provável, mas Three.js carrega rápido do cache), manda
+  // os dados agora; senão o listener de 'trilha3d-pronta' manda assim que
+  // ele avisar
+  if (textosTrilha3dPronta && iframe.contentWindow) {
+    iframe.contentWindow.postMessage({ type: 'trilha3d-dados', ...textosTrilha3dDados }, location.origin);
   }
 }
+
+// contagem estável a partir do e-mail, igual ao hashEstavel() de
+// functions/api/perfil.js e de nossa-terreirinha.html — serve só pra essa
+// pessoa achar a própria entrada na lista pública de /api/perfil?gira=1
+// (o "id" ali é só esse hash, nunca o e-mail)
+function textosHashEstavel(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h).toString(36);
+}
+
+// dados calculados mais recentemente pra Trilha 3D — fica guardado porque o
+// iframe pode avisar "pronto" só depois do fetch acima terminar
+let textosTrilha3dDados = null;
+let textosTrilha3dPronta = false;
+
+window.addEventListener('message', (ev) => {
+  if (ev.origin !== location.origin) return;
+  const msg = ev.data;
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'trilha3d-pronta') {
+    textosTrilha3dPronta = true;
+    const iframe = document.getElementById('ta-iframe-3d');
+    if (iframe && iframe.contentWindow && textosTrilha3dDados) {
+      iframe.contentWindow.postMessage({ type: 'trilha3d-dados', ...textosTrilha3dDados }, location.origin);
+    }
+  } else if (msg.type === 'trilha3d-abrir-texto' && typeof msg.indice === 'number') {
+    const itens = textosTrilhaAprendizadoItens();
+    const t = itens[msg.indice];
+    if (t) textosAbrirDaTrilhaAprendizado(t.id);
+  }
+});
 
 function textosAbrirDaTrilhaAprendizado(id) {
   const itens = textosTrilhaAprendizadoItens();
