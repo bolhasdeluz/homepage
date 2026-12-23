@@ -13942,14 +13942,19 @@ async function textosRenderTrilhaAprendizado() {
   }
 
   // recria o iframe do zero a cada abertura — sem isso, reabrir a Trilha
-  // reaproveitaria uma cena 3D "velha", já com os bonecos na posição antiga
-  mapa.style.cssText = 'position:relative;overflow:hidden;height:min(60vh,460px);border-radius:12px';
-  mapa.innerHTML = '';
+  // reaproveitaria uma cena 3D "velha", já com os bonecos na posição antiga.
+  // O fundo roxo (mesmo gradiente do trilha-aprendizado-3d.html) fica tanto
+  // no container quanto no próprio <iframe> pra nunca aparecer um vazio
+  // branco enquanto a página 3D (e o Three.js, ~600KB) ainda está carregando
+  // pela rede — sem isso, parecia que a trilha tinha sumido/quebrado
+  const FUNDO_3D = 'radial-gradient(120% 90% at 50% 20%,#5a3f6e 0%,#2e2752 55%,#1c1838 100%)';
+  mapa.style.cssText = `position:relative;overflow:hidden;height:min(60vh,460px);border-radius:12px;background:${FUNDO_3D}`;
+  mapa.innerHTML = '<p style="position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fff;font-family:Nunito,system-ui,sans-serif;font-size:.85rem">Carregando a trilha 3D…</p>';
   textosTrilha3dPronta = false; // o iframe novo ainda não avisou "pronto" — só o DELE conta
   const iframe = document.createElement('iframe');
   iframe.id = 'ta-iframe-3d';
   iframe.title = 'Trilha de Aprendizado em 3D — mesma Nossa Terreirinha, cada um caminhando até onde já leu';
-  iframe.style.cssText = 'width:100%;height:100%;border:0;display:block';
+  iframe.style.cssText = `width:100%;height:100%;border:0;display:block;position:relative;background:${FUNDO_3D}`;
   iframe.src = 'trilha-aprendizado-3d.html';
   mapa.appendChild(iframe);
 
