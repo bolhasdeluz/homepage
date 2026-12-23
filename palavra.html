@@ -94,8 +94,8 @@ html.embutido #login-bar{padding:8px 18px 0}
 /* Calendário CSS */
 .calendario-wrap { margin-top: 28px; text-align: left; background: var(--creme); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
 .calendario-titulo { font-family: 'Cinzel', serif; font-size: 0.9rem; font-weight: bold; color: var(--rosa); text-align: center; margin-bottom: 16px; letter-spacing: 0.05em; }
-.calendario-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-.cal-dia { padding: 10px 4px; border-radius: 8px; border: 1px solid var(--border); font-family: 'DM Sans', sans-serif; font-size: 13px; text-align: center; cursor: pointer; transition: all 0.2s; font-weight: 600; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;}
+.calendario-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; }
+.cal-dia { min-width: 0; padding: 10px 4px; border-radius: 8px; border: 1px solid var(--border); font-family: 'DM Sans', sans-serif; font-size: 13px; text-align: center; cursor: pointer; transition: all 0.2s; font-weight: 600; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; overflow:hidden; white-space:nowrap;}
 .cal-dia.pending { background: #fff; color: var(--rosa); border-color: rgba(196,57,107,0.3); }
 .cal-dia.pending:hover { background: var(--rosa-dim); border-color: var(--rosa); transform:translateY(-2px); box-shadow: 0 4px 10px rgba(196,57,107,0.1); }
 .cal-dia.won { background: var(--green-dim); color: var(--green); border-color: rgba(42,122,96,0.3); cursor: default; }
@@ -1675,18 +1675,16 @@ onAuthStateChanged(auth, (user) => {
 });
 
 // ── RENDERIZAÇÃO DO CALENDÁRIO ──
-function renderizarCalendario() {
-  const hoje = Date.now();
-  // admin vê tudo liberado (palavras e dias) pra poder revisar/testar aos poucos, sem
-  // esperar o calendário abrir dia a dia — inclusive palavras novas recém-cadastradas
-  let indiceHoje;
-  if (typeof souAdmin === 'function' && souAdmin()) {
-    indiceHoje = PALAVRAS_DO_DIA.length - 1;
-  } else {
-    const diffDias = Math.floor((hoje - DATA_INICIO) / 86400000);
-    indiceHoje = Math.max(0, diffDias) + DIAS_EXTRA_ABERTOS;
-  }
+// admin vê tudo liberado (palavras e dias) pra poder revisar/testar aos poucos, sem
+// esperar o calendário abrir dia a dia — inclusive palavras novas recém-cadastradas
+function obterIndiceHoje() {
+  if (typeof souAdmin === 'function' && souAdmin()) return PALAVRAS_DO_DIA.length - 1;
+  const diffDias = Math.floor((Date.now() - DATA_INICIO) / 86400000);
+  return Math.max(0, diffDias) + DIAS_EXTRA_ABERTOS;
+}
 
+function renderizarCalendario() {
+  const indiceHoje = obterIndiceHoje();
   const grid = document.getElementById('calendario-grid');
   let html = '';
   
@@ -1787,19 +1785,19 @@ window.abrirRevisaoDia = async function(dia) {
   atualizarNavegacaoResultado();
 };
 
-// ── NAVEGAÇÃO ENTRE PALAVRAS JÁ JOGADAS (tela de resultado) ──
-function encontrarDiaJogado(direcao) {
-  let dia = diaJogando + direcao;
-  while (dia >= 0 && dia < PALAVRAS_DO_DIA.length) {
-    if (progressoDias[dia]) return dia;
-    dia += direcao;
-  }
-  return null;
+// ── NAVEGAÇÃO ENTRE DIAS JÁ ABERTOS (tela de resultado) — conta tanto dia já
+// jogado (abre revisão) quanto pendente (começa a jogar), pra quem ficou
+// alguns dias sem jogar conseguir ir avançando pelos pendentes direto dali,
+// sem precisar voltar pro calendário e clicar um por um
+function encontrarDiaAberto(direcao) {
+  const indiceHoje = Math.min(obterIndiceHoje(), PALAVRAS_DO_DIA.length - 1);
+  const dia = diaJogando + direcao;
+  return (dia >= 0 && dia <= indiceHoje) ? dia : null;
 }
 
 function atualizarNavegacaoResultado() {
-  const diaAnterior = encontrarDiaJogado(-1);
-  const diaProximo = encontrarDiaJogado(1);
+  const diaAnterior = encontrarDiaAberto(-1);
+  const diaProximo = encontrarDiaAberto(1);
   const btnAnterior = document.getElementById('qz-btn-anterior');
   const btnProximo = document.getElementById('qz-btn-proximo');
   btnAnterior.disabled = diaAnterior === null;
@@ -1808,13 +1806,18 @@ function atualizarNavegacaoResultado() {
   btnProximo.dataset.dia = diaProximo === null ? '' : diaProximo;
 }
 
+function irParaDiaAberto(dia) {
+  if (progressoDias[dia]) abrirRevisaoDia(dia);
+  else iniciarJogo(dia);
+}
+
 document.getElementById('qz-btn-anterior').addEventListener('click', () => {
   const dia = document.getElementById('qz-btn-anterior').dataset.dia;
-  if (dia !== '') abrirRevisaoDia(parseInt(dia));
+  if (dia !== '') irParaDiaAberto(parseInt(dia));
 });
 document.getElementById('qz-btn-proximo').addEventListener('click', () => {
   const dia = document.getElementById('qz-btn-proximo').dataset.dia;
-  if (dia !== '') abrirRevisaoDia(parseInt(dia));
+  if (dia !== '') irParaDiaAberto(parseInt(dia));
 });
 
 // ── INICIAR JOGO ──
@@ -1843,17 +1846,15 @@ async function iniciarJogo(indiceDia) {
   historicoChutes = []; 
   
   document.getElementById('qz-tela-inicio').style.display = 'none';
+  document.getElementById('qz-tela-resultado').style.display = 'none';
   document.getElementById('qz-tela-jogo').style.display = 'block';
-  document.getElementById('dicas-anteriores').innerHTML = ''; 
-  
+  document.getElementById('dicas-anteriores').innerHTML = '';
+
   renderizarDica();
 }
 
 document.getElementById('qz-btn-comecar').addEventListener('click', () => {
-  const hoje = Date.now();
-  const diffDias = Math.floor((hoje - DATA_INICIO) / 86400000);
-  const indiceHoje = Math.max(0, diffDias) + DIAS_EXTRA_ABERTOS;
-  
+  const indiceHoje = obterIndiceHoje();
   if (progressoDias[indiceHoje]) {
     alert('Você já jogou a palavra de hoje! Escolha um dia pendente no histórico ou volte amanhã ✦');
     return;
