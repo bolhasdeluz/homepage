@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sorteio da Rifa — Bolhas de Luz</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Crimson+Pro:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
+/* mesma estética da Trilha de Aprendizado 3D / Nossa Terreirinha: fundo
+   roxo em gradiente, Fredoka nos títulos, Nunito no resto, acento
+   terracota/dourado — pra tudo isso parecer uma coisa só */
+:root{--acc:#c8553d;--gold:#e9b949}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden;background:#1c0f1a;font-family:'DM Sans',sans-serif}
+html,body{height:100%;margin:0;overflow:hidden;font-family:Nunito,system-ui,sans-serif}
 body{
-  background:
-    radial-gradient(ellipse 70% 50% at 50% -10%,rgba(232,104,138,.22) 0%,transparent 60%),
-    radial-gradient(ellipse 90% 70% at 50% 110%,rgba(140,58,26,.25) 0%,transparent 60%),
-    linear-gradient(160deg,#2b1526 0%,#1c0f1a 55%,#140a12 100%);
+  background:radial-gradient(120% 90% at 50% 20%,#5a3f6e 0%,#2e2752 55%,#1c1838 100%);
   color:#fff7f2;display:flex;align-items:center;justify-content:center;
 }
 #cv-confete{position:fixed;inset:0;pointer-events:none;z-index:50}
@@ -21,43 +22,43 @@ body{
 
 /* ---------- portão de som (autoplay de navegador exige 1 toque) ---------- */
 #gate{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
-  background:#140a12;cursor:pointer}
+  background:#1c1838;cursor:pointer}
 #gate .selo{font-size:3.2rem}
-#gate p{font-family:'Crimson Pro',serif;font-size:1.3rem;color:#f3d9b8}
+#gate p{font-family:Fredoka,sans-serif;font-weight:600;font-size:1.3rem;color:var(--gold)}
 #gate small{color:rgba(255,247,242,.55);font-size:.85rem}
 
 /* ---------- estado ocioso (aguardando sorteio) ---------- */
 #premio-img{max-width:min(46vmin,340px);max-height:30vh;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.45);margin-bottom:22px;object-fit:cover}
-#premio-titulo{font-family:'Crimson Pro',serif;font-weight:700;font-size:clamp(1.6rem,4.2vmin,2.6rem);color:#fff}
-#premio-desc{font-family:'Crimson Pro',serif;font-style:italic;color:#f3d9b8;font-size:clamp(1rem,2.2vmin,1.3rem);margin-top:6px;max-width:70vmin}
-#aguardando{margin-top:28px;font-size:clamp(1rem,2.4vmin,1.35rem);color:rgba(255,247,242,.75);display:flex;align-items:center;gap:12px}
-.pulso{width:12px;height:12px;border-radius:50%;background:#e8688a;animation:pulso 1.4s ease-in-out infinite}
+#premio-titulo{font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(1.6rem,4.2vmin,2.6rem);color:#fff}
+#premio-desc{font-weight:600;color:var(--gold);font-size:clamp(1rem,2.2vmin,1.3rem);margin-top:6px;max-width:70vmin}
+#aguardando{margin-top:28px;font-weight:700;font-size:clamp(1rem,2.4vmin,1.35rem);color:rgba(255,247,242,.75);display:flex;align-items:center;gap:12px}
+.pulso{width:12px;height:12px;border-radius:50%;background:var(--acc);animation:pulso 1.4s ease-in-out infinite}
 @keyframes pulso{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 #ultimos{margin-top:30px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:80vmin}
-.chip-anterior{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 16px;font-size:.85rem;color:#f3d9b8}
+.chip-anterior{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 16px;font-weight:700;font-size:.85rem;color:var(--gold)}
 .chip-anterior b{color:#fff}
 
 /* ---------- painel de números (estilo loteria) ---------- */
 #painel{display:none;flex-direction:column;align-items:center;gap:26px}
-#painel-titulo{font-family:'Crimson Pro',serif;font-size:clamp(1.1rem,2.6vmin,1.5rem);color:#f3d9b8;letter-spacing:.04em}
+#painel-titulo{font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(1.1rem,2.6vmin,1.5rem);color:var(--gold);letter-spacing:.02em}
 #rolos{display:flex;gap:1.4vmin}
 .digito{
   width:clamp(52px,11vmin,110px);height:clamp(80px,16vmin,160px);
-  background:linear-gradient(160deg,#3a1d33,#200f1c);
-  border:2px solid rgba(243,217,184,.35);border-radius:14px;
+  background:linear-gradient(160deg,#4a3760,#2e2752);
+  border:2px solid rgba(233,185,73,.35);border-radius:14px;
   display:flex;align-items:center;justify-content:center;
-  font-weight:700;font-size:clamp(2.2rem,8vmin,5.5rem);
+  font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(2.2rem,8vmin,5.5rem);
   color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.08);
   font-variant-numeric:tabular-nums;position:relative;overflow:hidden
 }
 .digito::after{content:'';position:absolute;left:0;right:0;top:48%;height:1px;background:rgba(0,0,0,.35)}
-.digito.travado{border-color:#e8688a;box-shadow:0 0 0 3px rgba(232,104,138,.35),0 10px 30px rgba(0,0,0,.5)}
+.digito.travado{border-color:var(--acc);box-shadow:0 0 0 3px rgba(200,85,61,.4),0 10px 30px rgba(0,0,0,.5)}
 
 /* ---------- revelação do vencedor ---------- */
 #revelacao{display:none;flex-direction:column;align-items:center;gap:10px}
-#revelacao .selo-premio{font-size:1rem;letter-spacing:.14em;text-transform:uppercase;color:#e8688a;font-weight:700}
-#revelacao .nome{font-family:'Crimson Pro',serif;font-weight:700;font-size:clamp(1.8rem,5vmin,3.2rem);color:#fff;margin-top:6px}
-#revelacao .numero{font-size:clamp(1rem,2.2vmin,1.2rem);color:#f3d9b8}
+#revelacao .selo-premio{font-weight:800;font-size:1rem;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
+#revelacao .nome{font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(1.8rem,5vmin,3.2rem);color:#fff;margin-top:6px}
+#revelacao .numero{font-weight:700;font-size:clamp(1rem,2.2vmin,1.2rem);color:var(--gold)}
 
 .oculto{display:none!important}
 
@@ -167,7 +168,7 @@ const cv = $('#cv-confete'), ctx2d = cv.getContext('2d');
 let confetes = [];
 function redimensionarCanvas(){ cv.width = innerWidth; cv.height = innerHeight; }
 addEventListener('resize', redimensionarCanvas); redimensionarCanvas();
-const CORES_CONFETE = ['#e8688a','#f3d9b8','#c4396b','#ffd36e','#ffffff'];
+const CORES_CONFETE = ['#c8553d','#e9b949','#5a3f6e','#ffd36e','#ffffff'];
 function estourarConfete(qtd){
   for(let i=0;i<qtd;i++){
     confetes.push({
