@@ -100,6 +100,7 @@ body{
     <div class="selo-premio" id="rev-selo"></div>
     <div class="numero" id="rev-numero"></div>
     <div class="nome" id="rev-nome"></div>
+    <div class="numero" id="rev-premio"></div>
   </div>
 
 </div>
@@ -252,7 +253,9 @@ function animarSorteio(vencedor, posicao, largura, aoTerminar){
   $('#revelacao').style.display = 'none';
   const painel = $('#painel');
   painel.style.display = 'flex';
-  $('#painel-titulo').textContent = `Sorteando o ${ordinal(posicao)} prêmio…`;
+  $('#painel-titulo').textContent = vencedor.premio
+    ? `Sorteando o ${ordinal(posicao)} prêmio: ${vencedor.premio}`
+    : `Sorteando o ${ordinal(posicao)} prêmio…`;
 
   const alvo = String(vencedor.numero).padStart(largura, '0').split('');
   const rolos = $('#rolos');
@@ -297,6 +300,7 @@ function revelar(vencedor, posicao, aoTerminar){
   $('#rev-selo').textContent = `${ordinal(posicao)} prêmio`;
   $('#rev-numero').textContent = `Número ${vencedor.numero}`;
   $('#rev-nome').textContent = vencedor.nome || 'Vencedor(a)';
+  $('#rev-premio').textContent = vencedor.premio || '';
   $('#revelacao').style.display = 'flex';
   tocarFanfarra();
   estourarConfete(140);

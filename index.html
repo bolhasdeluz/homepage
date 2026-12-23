@@ -3628,6 +3628,11 @@ async function pwaInscreverPush() {
     <input type="text" class="form-input" id="rf-nova-titulo" placeholder="Ex: Rifa de Setembro">
     <label class="form-label">Prêmio</label>
     <input type="text" class="form-input" id="rf-nova-premio" placeholder="Ex: Cesta de produtos">
+    <label class="form-label" style="margin-top:4px">Prêmios por sorteio (opcional — só preencha se forem prêmios diferentes pro 1º, 2º, 3º... Deixando em branco, usa o prêmio único acima)</label>
+    <input type="text" class="form-input" id="rf-nova-premio-1" placeholder="Prêmio do 1º sorteio" style="margin-bottom:6px">
+    <input type="text" class="form-input" id="rf-nova-premio-2" placeholder="Prêmio do 2º sorteio" style="margin-bottom:6px">
+    <input type="text" class="form-input" id="rf-nova-premio-3" placeholder="Prêmio do 3º sorteio" style="margin-bottom:6px">
+    <input type="text" class="form-input" id="rf-nova-premio-4" placeholder="Prêmio do 4º sorteio">
     <label class="form-label">Imagem do prêmio (link, opcional)</label>
     <input type="text" class="form-input" id="rf-nova-imagem" placeholder="https://...">
     <label class="form-label">Preço por número (R$)</label>
@@ -10122,7 +10127,10 @@ function rifaRenderPagina() {
 
   const btnSortear = document.getElementById('rf-btn-sortear');
   btnSortear.style.display = (admin && elegiveis.length > 0) ? '' : 'none';
-  btnSortear.textContent = vencedores.length ? `🎲 Sortear o ${vencedores.length + 1}º prêmio` : '🎲 Sortear entre os números pagos';
+  const premioProximo = (Array.isArray(r.premios) && r.premios[vencedores.length]) || '';
+  btnSortear.textContent = vencedores.length
+    ? `🎲 Sortear o ${vencedores.length + 1}º prêmio${premioProximo ? ': ' + premioProximo : ''}`
+    : (premioProximo ? `🎲 Sortear o 1º prêmio: ${premioProximo}` : '🎲 Sortear entre os números pagos');
   document.getElementById('rf-link-tela-sorteio').style.display = (admin && todosPagos.length) ? '' : 'none';
 
   document.getElementById('rf-btn-editar').style.display = admin ? '' : 'none';
@@ -10431,9 +10439,11 @@ window.rifaGerarTalaoDigitalNumero = rifaGerarTalaoDigitalNumero;
 async function rifaSortear() {
   if (!rifaEhAdmin()) return;
   const jaSorteados = (rifaAtual?.vencedores || []).length;
+  const premioDaVez = (Array.isArray(rifaAtual?.premios) && rifaAtual.premios[jaSorteados]) || '';
+  const sufixoPremio = premioDaVez ? ` (${premioDaVez})` : '';
   const msg = jaSorteados
-    ? `Sortear o ${jaSorteados + 1}º prêmio? Essa ação é definitiva e o resultado aparece na hora pra todo mundo. Confirma?`
-    : 'Sortear um número entre os pagos? Essa ação é definitiva e o resultado aparece na hora pra todo mundo. Confirma?';
+    ? `Sortear o ${jaSorteados + 1}º prêmio${sufixoPremio}? Essa ação é definitiva e o resultado aparece na hora pra todo mundo. Confirma?`
+    : `Sortear um número entre os pagos${sufixoPremio}? Essa ação é definitiva e o resultado aparece na hora pra todo mundo. Confirma?`;
   if (!confirm(msg)) return;
 
   // trava extra pra não disparar um sorteio sem querer (ex: alguém mais
@@ -11411,7 +11421,7 @@ let rifaNovaModo = 'criar';
 function rifaAbrirNova() {
   if (!rifaEhAdmin()) return;
   rifaNovaModo = 'criar';
-  ['titulo','premio','imagem','preco','total','data','motivo'].forEach(c => { const el = document.getElementById('rf-nova-' + c); if (el) el.value = ''; });
+  ['titulo','premio','premio-1','premio-2','premio-3','premio-4','imagem','preco','total','data','motivo'].forEach(c => { const el = document.getElementById('rf-nova-' + c); if (el) el.value = ''; });
   document.getElementById('rf-nova-titulo-modal').textContent = '✨ Nova rifa';
   document.getElementById('rf-nova-btn-salvar').textContent = 'Criar rifa';
   document.getElementById('rf-nova-total-wrap').style.display = '';
@@ -11425,6 +11435,8 @@ function rifaAbrirEditar() {
   rifaNovaModo = 'editar';
   document.getElementById('rf-nova-titulo').value = rifaAtual.titulo || '';
   document.getElementById('rf-nova-premio').value = rifaAtual.premio || '';
+  const premiosAtuais = Array.isArray(rifaAtual.premios) ? rifaAtual.premios : [];
+  for (let i = 0; i < 4; i++) document.getElementById('rf-nova-premio-' + (i + 1)).value = premiosAtuais[i] || '';
   document.getElementById('rf-nova-imagem').value = rifaAtual.imagemPremio || '';
   document.getElementById('rf-nova-preco').value = rifaAtual.precoPorNumero || '';
   document.getElementById('rf-nova-data').value = rifaAtual.dataSorteio || '';
@@ -11445,6 +11457,12 @@ function rifaSalvarNova() {
 }
 window.rifaSalvarNova = rifaSalvarNova;
 
+// lê os 4 campos de "prêmio por sorteio" do form — vazios ficam como string
+// vazia mesmo (não filtra), pra manter o índice de cada um (1º, 2º, 3º, 4º)
+function rifaLerPremiosForm() {
+  return [1, 2, 3, 4].map(i => document.getElementById('rf-nova-premio-' + i).value.trim());
+}
+
 async function rifaCriarNova() {
   if (!rifaEhAdmin()) return;
   const titulo = document.getElementById('rf-nova-titulo').value.trim();
@@ -11453,6 +11471,7 @@ async function rifaCriarNova() {
   const payload = {
     titulo,
     premio: document.getElementById('rf-nova-premio').value.trim(),
+    premios: rifaLerPremiosForm(),
     imagemPremio: document.getElementById('rf-nova-imagem').value.trim(),
     precoPorNumero: parseFloat(document.getElementById('rf-nova-preco').value) || 0,
     totalNumeros: total,
@@ -11480,6 +11499,7 @@ async function rifaSalvarEdicao() {
     acao: 'editar-rifa',
     titulo,
     premio: document.getElementById('rf-nova-premio').value.trim(),
+    premios: rifaLerPremiosForm(),
     imagemPremio: document.getElementById('rf-nova-imagem').value.trim(),
     precoPorNumero: parseFloat(document.getElementById('rf-nova-preco').value) || 0,
     dataSorteio: document.getElementById('rf-nova-data').value.trim(),
