@@ -180,6 +180,25 @@ function tocarFanfarra(){
   src.connect(bp); bp.connect(gn); gn.connect(c.destination); src.start();
 }
 
+// musiquinha de "bolhas" tocada bem no começo do sorteio, antes dos números
+// começarem a girar — bloops suaves subindo de tom, como bolha estourando
+function tocarBolhas(){
+  const c = som(); const t0 = c.currentTime;
+  const notas = [392,494,587,659,784,659];
+  notas.forEach((f,i)=>{
+    const t = t0 + i*.17;
+    const o = c.createOscillator(), g = c.createGain(), f1 = c.createBiquadFilter();
+    o.type = 'sine'; f1.type = 'lowpass'; f1.frequency.value = 2600;
+    o.frequency.setValueAtTime(f*.55, t);
+    o.frequency.exponentialRampToValueAtTime(f, t+.1);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.16, t+.02);
+    g.gain.exponentialRampToValueAtTime(.001, t+.4);
+    o.connect(f1); f1.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t+.42);
+  });
+}
+
 $('#gate').addEventListener('click', () => {
   som().resume && som().resume();
   tocarTick(true);
@@ -273,10 +292,13 @@ async function carregar(){
   const img = $('#premio-img');
   if (r.imagemPremio) { img.src = r.imagemPremio; img.classList.remove('oculto'); } else { img.classList.add('oculto'); }
   $('#premio-titulo').textContent = r.titulo || 'Sorteio';
-  $('#premio-desc').textContent = r.premio || '';
-  ajustarTextosDaCena();
 
   const vencedores = Array.isArray(r.vencedores) ? r.vencedores : [];
+  const premiosArr = Array.isArray(r.premios) ? r.premios : [];
+  const premioProximo = premiosArr[vencedores.length] || r.premio || '';
+  $('#premio-desc').textContent = premioProximo ? `Próximo: ${ordinal(vencedores.length + 1)} prêmio — ${premioProximo}` : '';
+  ajustarTextosDaCena();
+
   if (ultimoCount === null) {
     ultimoCount = vencedores.length;
     renderGanhadores(vencedores);
@@ -335,34 +357,41 @@ function animarSorteio(vencedor, posicao, largura, aoTerminar){
   rolos.innerHTML = '';
   const els = alvo.map(() => { const d = document.createElement('div'); d.className = 'digito'; d.textContent = '0'; rolos.appendChild(d); return d; });
 
+  // toca a musiquinha de bolhas primeiro, e só começa a roleta girar depois
+  // que ela termina
+  tocarBolhas();
+  const ATRASO_MUSICA = 1150;
+
   const travados = new Array(alvo.length).fill(false);
   const DURACAO_BASE = 1400;
   const ESPACO_TRAVA = 420;
 
-  function tick(){
-    let tudoTravado = true;
-    els.forEach((el, i) => {
-      if (travados[i]) return;
-      tudoTravado = false;
-      el.textContent = String(Math.floor(Math.random()*10));
-    });
-    if (!tudoTravado) tocarTick(false);
-    if (tudoTravado) clearInterval(intervalo);
-  }
-  const intervalo = setInterval(tick, 55);
+  setTimeout(() => {
+    function tick(){
+      let tudoTravado = true;
+      els.forEach((el, i) => {
+        if (travados[i]) return;
+        tudoTravado = false;
+        el.textContent = String(Math.floor(Math.random()*10));
+      });
+      if (!tudoTravado) tocarTick(false);
+      if (tudoTravado) clearInterval(intervalo);
+    }
+    const intervalo = setInterval(tick, 55);
 
-  alvo.forEach((dig, i) => {
-    setTimeout(() => {
-      travados[i] = true;
-      els[i].textContent = dig;
-      els[i].classList.add('travado');
-      tocarTravar();
-      if (i === alvo.length - 1) {
-        clearInterval(intervalo);
-        setTimeout(() => revelar(vencedor, posicao, aoTerminar), 500);
-      }
-    }, DURACAO_BASE + i*ESPACO_TRAVA);
-  });
+    alvo.forEach((dig, i) => {
+      setTimeout(() => {
+        travados[i] = true;
+        els[i].textContent = dig;
+        els[i].classList.add('travado');
+        tocarTravar();
+        if (i === alvo.length - 1) {
+          clearInterval(intervalo);
+          setTimeout(() => revelar(vencedor, posicao, aoTerminar), 500);
+        }
+      }, DURACAO_BASE + i*ESPACO_TRAVA);
+    });
+  }, ATRASO_MUSICA);
 }
 
 function revelar(vencedor, posicao, aoTerminar){
@@ -384,25 +413,51 @@ function revelar(vencedor, posicao, aoTerminar){
   }, 9000);
 }
 
-/* =================== modo teste (?teste=1) =================== */
+/* =================== modo teste (?teste=1) ===================
+   Cicla pelos 4 prêmios DE VERDADE da rifa ativa (só leitura, nunca
+   chama "sortear"), pra já mostrar exatamente como vai anunciar o
+   próximo prêmio e sortear na tela, igual vai ser no dia. */
 const MODO_TESTE = new URLSearchParams(location.search).get('teste') === '1';
-let testePosicao = 0;
+let testePosicao = 0; // 0..3, cicla
+let testePremios = ['Prêmio de teste 1', 'Prêmio de teste 2', 'Prêmio de teste 3', 'Prêmio de teste 4'];
+let testeTitulo = 'Modo teste';
+
+function atualizarIdleTeste(){
+  const premio = testePremios[testePosicao % testePremios.length];
+  $('#premio-titulo').textContent = testeTitulo;
+  $('#premio-desc').textContent = `🧪 Próximo: ${ordinal(testePosicao + 1)} prêmio — ${premio}`;
+  ajustarTextosDaCena();
+}
+
 function simularSorteioTeste(){
   if (animando) return;
   animando = true;
+  const posicao = testePosicao + 1;
+  const premio = testePremios[testePosicao % testePremios.length];
   testePosicao++;
   const numero = String(Math.floor(Math.random()*1000)).padStart(3, '0');
-  const vencedorFake = { numero, nome: 'Fulano(a) de Tal — TESTE', premio: 'Prêmio de teste bem comprido pra ver se quebra' };
-  animarSorteio(vencedorFake, testePosicao, 3, () => { animando = false; });
+  const vencedorFake = { numero, nome: 'Fulano(a) de Tal — TESTE', premio };
+  animarSorteio(vencedorFake, posicao, 3, () => { animando = false; atualizarIdleTeste(); });
 }
 
-function iniciar(){
+async function iniciar(){
   if (MODO_TESTE) {
     $('#faixa-teste').classList.remove('oculto');
     $('#btn-teste').classList.remove('oculto');
-    $('#premio-titulo').textContent = 'Modo teste';
-    $('#premio-desc').textContent = 'Toque no botão abaixo pra simular um sorteio';
-    ajustarTextosDaCena();
+    // busca os prêmios de verdade da rifa ativa só pra mostrar no teste —
+    // é leitura pública (GET), nunca chama "sortear", não mexe em nada
+    try {
+      const res = await fetch(RIFA_API);
+      if (res.ok) {
+        const r = await res.json();
+        if (r) {
+          testeTitulo = r.titulo || 'Modo teste';
+          const premiosReais = Array.isArray(r.premios) ? r.premios : [];
+          testePremios = [0, 1, 2, 3].map(i => premiosReais[i] || r.premio || `Prêmio de teste ${i + 1}`);
+        }
+      }
+    } catch (e) {}
+    atualizarIdleTeste();
     $('#btn-teste').addEventListener('click', simularSorteioTeste);
     return;
   }
