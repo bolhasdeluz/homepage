@@ -19,10 +19,23 @@ body{background:radial-gradient(120% 90% at 50% 20%,#5a3f6e 0%,#2e2752 55%,#1c18
 <canvas id="cv" aria-label="Trilha 3D — cada bonequinho é alguém da casa, andando até onde já leu"></canvas>
 <div id="lab"></div>
 
+<!-- mensagens de erro específicas (em vez de só "não carregou"), pra dar pra
+     diagnosticar à distância se alguém reportar tela em branco de novo -->
+<script>
+function trilha3dErro(msg){ const w=document.getElementById('wait'); if (w) w.textContent = msg; }
+window.addEventListener('error', (e) => {
+  if (e.target && e.target.tagName === 'SCRIPT') trilha3dErro('Não consegui carregar uma peça do 3D (rede ou bloqueio do navegador). Recarregue a página.');
+}, true);
+window.onerror = function(msg){ trilha3dErro('Deu um erro no 3D: ' + msg); return false; };
+setTimeout(() => {
+  const w = document.getElementById('wait');
+  if (w && w.textContent === 'Preparando a trilha…') w.textContent = 'Isso está demorando mais que o normal (rede lenta?) — a trilha ainda está carregando…';
+}, 7000);
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
-{
+try {
 const $=s=>document.querySelector(s);
 const primeiroNome=n=>(n||'').trim().split(/\s+/)[0]||'';
 const TAU=Math.PI*2,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,7 +52,7 @@ function giraValido(g){
   return !!g && HEX.test(g.pele) && HEX.test(g.roupa) && HEX.test(g.guia) && HEX.test(g.cabelo||'') && g.cab && g.veste;
 }
 
-if(!window.THREE){$('#wait').textContent='Não consegui carregar o 3D. Recarregue a página.'}else{
+if(!window.THREE){trilha3dErro('As bibliotecas 3D não carregaram. Recarregue a página.')}else{
 const cv=$('#cv'),lab=$('#lab');
 const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
 R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -218,6 +231,8 @@ window.addEventListener('message',(ev)=>{
 });
 window.parent.postMessage({type:'trilha3d-pronta'},location.origin);
 }
+} catch (e) {
+  trilha3dErro('Deu um erro ao montar o 3D: ' + (e && e.message || e));
 }
 </script>
 </body>
