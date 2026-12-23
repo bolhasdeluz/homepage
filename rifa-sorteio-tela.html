@@ -60,6 +60,13 @@ body{
 #revelacao .numero{font-size:clamp(1rem,2.2vmin,1.2rem);color:#f3d9b8}
 
 .oculto{display:none!important}
+
+/* ---------- modo teste ---------- */
+#faixa-teste{position:fixed;top:0;left:0;right:0;z-index:90;background:#8c5a00;color:#fff;font-weight:700;
+  font-size:.85rem;text-align:center;padding:7px;letter-spacing:.03em}
+#btn-teste{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:90;
+  background:#c88c00;color:#fff;border:0;border-radius:999px;padding:14px 26px;font-weight:700;font-size:1rem;
+  box-shadow:0 10px 26px rgba(0,0,0,.4);cursor:pointer}
 </style>
 </head>
 <body>
@@ -69,6 +76,8 @@ body{
   <p>Toque na tela pra ativar o som do sorteio</p>
   <small>bolhasdeluz.ong.br</small>
 </div>
+
+<div id="faixa-teste" class="oculto">🧪 MODO TESTE — isso é só uma simulação, não mexe na rifa de verdade</div>
 
 <canvas id="cv-confete"></canvas>
 
@@ -94,6 +103,8 @@ body{
   </div>
 
 </div>
+
+<button id="btn-teste" class="oculto">▶️ Simular um sorteio de teste</button>
 
 <script>
 const RIFA_API = '/api/rifa';
@@ -297,7 +308,30 @@ function revelar(vencedor, posicao, aoTerminar){
   }, 9000);
 }
 
+/* =================== modo teste (?teste=1) ===================
+   Pra ensaiar o visual/som/tempo do sorteio sem mexer na rifa de
+   verdade — não chama a API real, só roda a mesma animação com um
+   número e nome fake, quantas vezes quiser. */
+const MODO_TESTE = new URLSearchParams(location.search).get('teste') === '1';
+let testePosicao = 0;
+function simularSorteioTeste(){
+  if (animando) return;
+  animando = true;
+  testePosicao++;
+  const numero = String(Math.floor(Math.random()*1000)).padStart(3, '0');
+  const vencedorFake = { numero, nome: 'Fulano(a) de Tal — TESTE' };
+  animarSorteio(vencedorFake, testePosicao, 3, () => { animando = false; });
+}
+
 function iniciar(){
+  if (MODO_TESTE) {
+    $('#faixa-teste').classList.remove('oculto');
+    $('#btn-teste').classList.remove('oculto');
+    $('#premio-titulo').textContent = 'Modo teste';
+    $('#premio-desc').textContent = 'Toque no botão abaixo pra simular um sorteio';
+    $('#btn-teste').addEventListener('click', simularSorteioTeste);
+    return; // não mexe na rifa de verdade nesse modo
+  }
   carregar();
   setInterval(carregar, 3000);
 }
