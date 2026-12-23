@@ -458,6 +458,11 @@ export async function onRequest(context) {
         id,
         titulo: body.titulo || '',
         premio: body.premio || '',
+        // prêmio específico de cada sorteio (1º, 2º, 3º, 4º...), quando a
+        // rifa tem mais de um prêmio distinto — índice 0 = 1º sorteio. Um
+        // slot vazio cai de volta pro texto único em "premio" (rifa de
+        // prêmio só, sem essa separação)
+        premios: Array.isArray(body.premios) ? body.premios.slice(0, 8).map(p => String(p || '').trim()) : [],
         imagemPremio: body.imagemPremio || '',
         precoPorNumero: Number(body.precoPorNumero) || 0,
         totalNumeros,
@@ -843,6 +848,7 @@ export async function onRequest(context) {
         if (!body.titulo) return json({ error: 'O título é obrigatório.' }, 400);
         rifa.titulo = body.titulo;
         rifa.premio = body.premio || '';
+        rifa.premios = Array.isArray(body.premios) ? body.premios.slice(0, 8).map(p => String(p || '').trim()) : (rifa.premios || []);
         rifa.imagemPremio = body.imagemPremio || '';
         rifa.precoPorNumero = Number(body.precoPorNumero) || 0;
         rifa.dataSorteio = body.dataSorteio || '';
@@ -1066,7 +1072,11 @@ export async function onRequest(context) {
         if (!todosPagos.length) return json({ error: 'Ainda não há números pagos pra sortear.' }, 400);
         if (!elegiveis.length) return json({ error: 'Todo mundo que pagou já foi sorteado.' }, 400);
         const [numero, dados] = elegiveis[Math.floor(Math.random() * elegiveis.length)];
-        const vencedor = { numero, nome: dados.nome || '', email: dados.email || '', telefone: dados.telefone || '', sorteadoEm: Date.now() };
+        // guarda o texto do prêmio já no momento do sorteio (e não só o
+        // índice), pra ficar registrado pra sempre o que essa pessoa ganhou
+        // mesmo que os prêmios cadastrados na rifa mudem depois
+        const premioDessaPosicao = (Array.isArray(rifa.premios) && rifa.premios[vencedoresAtuais.length]) || rifa.premio || '';
+        const vencedor = { numero, nome: dados.nome || '', email: dados.email || '', telefone: dados.telefone || '', premio: premioDessaPosicao, sorteadoEm: Date.now() };
         rifa.vencedores = [...vencedoresAtuais, vencedor];
         await KV.put(rifa.id, JSON.stringify(rifa));
         return json(rifa);
