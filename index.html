@@ -14837,7 +14837,10 @@ async function qfLoad() {
   try {
     const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const todos = await res.json();
-    qfDados = todos.filter(p => p.nome && p.ativo !== false && QF_CARGOS_PERMITIDOS.includes(p.cargo));
+    // inclui inativas também (aparecem esmaecidas e marcadas "(inativa)" em
+    // qfRender) — quem usa esse "selecionados" pra ação em massa (ex: rifa,
+    // ver linha 15564) já filtra ativo !== false de novo na hora de usar
+    qfDados = todos.filter(p => p.nome && QF_CARGOS_PERMITIDOS.includes(p.cargo));
     qfSelecionados = new Set(qfDados.map(p => p.email));
     qfRender(qfDados);
   } catch (e) {
