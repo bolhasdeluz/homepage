@@ -7490,10 +7490,10 @@ async function iniciarSimulacao() {
   try {
     const res = await fetch('/api/perfil?todos=1', { headers: cabecalhosAdmin() });
     const perfis = await res.json();
-    perfis.filter(p => p.ativo !== false).forEach(p => {
+    perfis.forEach(p => {
       const opt = document.createElement('option');
       opt.value = p.email;
-      opt.textContent = (p.nome || p.email.split('@')[0]) + (exibirCargo(p) ? ' · ' + exibirCargo(p) : '');
+      opt.textContent = (p.nome || p.email.split('@')[0]) + (exibirCargo(p) ? ' · ' + exibirCargo(p) : '') + (p.ativo === false ? ' (inativa)' : '');
       group.appendChild(opt);
     });
   } catch(e) {}
