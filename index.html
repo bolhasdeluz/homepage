@@ -5677,7 +5677,8 @@ async function pwaInscreverPush() {
     <div class="mf-tabs">
       <button class="mf-tab active" onclick="mfTab('ficha',this)">Ficha</button>
       <button class="mf-tab" onclick="mfTab('historico',this)">Histórico</button>
-      <button class="mf-tab" onclick="fecharFicha();abrirCriarPerfil(document.getElementById('mf-email').textContent)" style="margin-left:auto">✎ Editar</button>
+      <button class="mf-tab" onclick="abrirLinhaDoTempoDaFicha()" style="margin-left:auto">📈 Linha do Tempo</button>
+      <button class="mf-tab" onclick="fecharFicha();abrirCriarPerfil(document.getElementById('mf-email').textContent)">✎ Editar</button>
     </div>
     <div id="mf-body-ficha"></div>
     <div id="mf-body-historico" style="display:none"></div>
@@ -7863,6 +7864,12 @@ const MH_MARCOS_DEF = [
   { key:'madrinha',     label:'Madrinha',         cor:'#8a8a9a', tipo:'texto' },
 ];
 
+// perfil carregado por último na Ficha (modal do Quadro da Corrente) — guardado
+// à parte só pro botão "Linha do Tempo" de lá, que mostra a linha do tempo de
+// QUALQUER pessoa direto da ficha, sem depender do Simular Visão (que respeita
+// o acesso real de quem está inativa/visitante e por isso esconde esse botão)
+let mfPerfilAtual = null;
+
 async function abrirFicha(email) {
   document.getElementById('modal-ficha-overlay').classList.add('open');
   document.getElementById('mf-nome').textContent = 'Carregando...';
@@ -7880,6 +7887,7 @@ async function abrirFicha(email) {
       fetch(`/api/perfil?historico=${encodeURIComponent(email)}`,{headers: cabecalhosAdmin()})
     ]);
     const perfil = await pr.json();
+    mfPerfilAtual = perfil; // guardado pro botão "Linha do Tempo" da ficha
     const hist   = await hr.json();
     document.getElementById('mf-nome').textContent = perfil.nome||email.split('@')[0];
     if (perfil.foto) document.getElementById('mf-foto').innerHTML = `<img src="${perfil.foto}" alt="">`;
@@ -7975,6 +7983,16 @@ function mfSectionCruzamentos(cruzamentos) {
 }
 
 function fecharFicha() { document.getElementById('modal-ficha-overlay').classList.remove('open'); }
+
+function abrirLinhaDoTempoDaFicha() {
+  if (!mfPerfilAtual) return;
+  const overlay = document.getElementById('dash-timeline-modal-overlay');
+  if (!overlay) return;
+  overlay.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+  renderTimeline(mfPerfilAtual, 'dash-timeline');
+}
+window.abrirLinhaDoTempoDaFicha = abrirLinhaDoTempoDaFicha;
 function mfTab(tab, btn) {
   document.querySelectorAll('.mf-tab').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
