@@ -37,6 +37,7 @@ nav div{display:flex;gap:10px;max-width:528px;margin:auto}
 #cheg p{margin:0}#eta{font-size:44px;line-height:1.1;font-weight:800}#delta{font-weight:700}
 form{display:flex;gap:8px;margin-top:6px}input{flex:3;font:16px/1.2 inherit;font-family:inherit;min-height:48px;border-radius:10px;border:0;padding:0 12px;background:#fff;color:#1b1b1b}
 form button,#ops button,#troca,#pula{min-height:48px;font-size:16px}#ops button{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px}
+#etapas{list-style:none;padding:0;margin:8px 0 0}#etapas li{padding:6px 0;gap:10px}#etapas .foi{opacity:.75}
 #troca,#pula{margin-right:18px;border:0;padding:0;text-decoration:underline;flex:none;min-height:44px}
 .perde{color:#ffd200}li span{display:block;font-size:14px}
 .lado{display:contents}
@@ -59,7 +60,7 @@ small{display:block;margin-top:14px;font-size:14px}
   <section id="guia" hidden><b id="gd"></b><span id="gt"></span><button id="voz"></button></section>
   <p id="status" role="status">Toque em Iniciar antes de sair</p>
   <section id="cheg">
-    <div id="temdest" hidden><p id="destnome"></p><p id="eta"></p><p id="falta"></p><p id="viatxt"></p><p id="delta"></p><button id="pula">Pular a parada</button><button id="troca">Trocar destino</button></div>
+    <div id="temdest" hidden><p id="destnome"></p><p id="eta"></p><p id="falta"></p><p id="delta"></p><ul id="etapas"></ul><button id="pula">Pular a parada</button><button id="troca">Trocar destino</button></div>
     <form id="fd"><input id="dest" aria-label="Destino" placeholder="Para onde? Cidade ou endereço" enterkeyhint="search" autocomplete="off"><button>Buscar</button></form>
     <div id="ops"></div><p id="msg" role="status"></p>
   </section>
@@ -88,7 +89,7 @@ small{display:block;margin-top:14px;font-size:14px}
 {
 const $=i=>document.getElementById(i), KEY='viagem-gps-v1';
 // tempos em ms, distancias em metros, velocidade em m/s
-const nova=()=>({st:'novo',ini:0,fim:0,dist:0,mov:0,par:0,sem:0,max:0,pts:[],stops:[],stop:null,last:null,anc:null,dest:null,via:null,passou:false,rota:null,tr:[],movR:0,cheg:0});
+const nova=()=>({st:'novo',ini:0,fim:0,dist:0,mov:0,par:0,sem:0,max:0,pts:[],stops:[],stop:null,last:null,anc:null,dest:null,via:null,passou:false,rota:null,tr:[],movR:0,cheg:0,marcas:[]});
 let S=nova(), watch=null, lock=null, vel=0, lastSave=0, erro='', conf=false, confT;
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.pts){S=Object.assign(nova(),x);if(S.rota&&!S.rota.man&&!S.cheg)S.rota=null}}catch(e){}
 const salvar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));lastSave=Date.now()}catch(e){erro='Não consegui salvar no celular. Não feche esta página.'}};
@@ -180,13 +181,31 @@ function progresso(p,dt,parada){
   const tam=Math.min(20000,Math.max(2000,R.dist/12));
   if(!T||T.d>=tam){T={n:R.n[o?o.n:0]||'',t:Date.now()-dt,d:0,r:0,e:0,p:0};S.tr.push(T)}
   T.d+=dq;T.r+=dt/1000;T.e+=de;if(parada)T.p+=dt/1000;else S.movR+=dt/1000;
+  marca();
   if(R.dist-R.q<150&&(!S.via||S.passou)){S.cheg=Date.now();salvar()}
 }
+// pracas de pedagio da Freeway (BR-290); entram como parada se estiverem na rota
+const PEDAGIOS=[{nome:'Pedágio de Gravataí',p:[-29.92444,-50.85931]},{nome:'Pedágio de Santo Antônio',p:[-29.88588,-50.44896]}];
+function etapas(){ // proximas paradas em ordem: q metros e e segundos desde o inicio da rota
+  const R=S.rota;if(!R)return[];
+  if(!R.et){
+    const l=[];
+    for(const k of PEDAGIOS){const o=achar(k.p,0,R.g.length);if(o&&o.d<500&&o.q>R.q&&!S.marcas.some(m=>m.nome===k.nome))l.push({nome:k.nome,q:o.q,e:o.e,ped:1})}
+    if(S.via&&!S.passou&&R.vi)l.push({nome:S.via.nome,q:R.g[R.vi][2],e:R.g[R.vi][3],via:1});
+    l.sort((a,b)=>a.q-b.q);R.et=l;
+    if(R.man){R.man=R.man.filter(m=>!m.ped);for(const k of l)if(k.ped)R.man.push({q:Math.round(k.q),t:k.nome,ped:1});R.man.sort((a,b)=>a.q-b.q)}
+  }
+  return R.et;
+}
+function marca(){
+  const l=etapas();
+  for(let i=0;i<l.length;){const k=l[i];if(k.via?S.passou:S.rota.q>=k.q){S.marcas.push({nome:k.nome,t:Date.now()});l.splice(i,1)}else i++}
+}
 function saldo(){let x=0;for(const t of S.tr)x+=t.r-t.e;return x}
-function chegada(){
+function chegada(e){
   // ajusta o que falta pelo seu ritmo andando, depois de 10 min de rota
   const f=S.rota.e>600?Math.max(.75,Math.min(1.6,S.movR/S.rota.e)):1;
-  return Date.now()+resto()*f*1000;
+  return Date.now()+(e-S.rota.e)*f*1000;
 }
 async function lugares(q){
   const c=q.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);if(c)return[{display_name:'Ponto '+c[1]+' / '+c[2],lat:c[1],lon:c[2]}];
@@ -200,7 +219,7 @@ $('fd').onsubmit=async e=>{
     const j=await lugares(q);
     msg=j.length?'Qual destes?':'Não achei. Tente com a cidade junto.';
     for(const l of j){const b=document.createElement('button');b.type='button';b.textContent=l.display_name;
-      b.onclick=()=>{S.via=null;S.passou=false;S.dest={nome:l.display_name.split(',').slice(0,2).join(','),p:[+l.lat,+l.lon]};S.rota=null;S.tr=[];S.movR=0;S.cheg=0;ultPed=0;fora=0;msg='';$('ops').textContent='';salvar();if(S.last)tracar(S.last.p);desenha()};
+      b.onclick=()=>{S.via=null;S.passou=false;S.marcas=[];S.dest={nome:l.display_name.split(',').slice(0,2).join(','),p:[+l.lat,+l.lon]};S.rota=null;S.tr=[];S.movR=0;S.cheg=0;ultPed=0;fora=0;msg='';$('ops').textContent='';salvar();if(S.last)tracar(S.last.p);desenha()};
       $('ops').append(b)}
   }catch(x){msg='A busca falhou. Tente de novo ou cole as coordenadas do lugar, tipo -29.33, -49.72.'}
   desenha();
@@ -209,7 +228,7 @@ $('pula').onclick=()=>{S.passou=true;ultPed=0;if(S.last)tracar(S.last.p);salvar(
 // link com roteiro pronto: #via=lat,lon,nome&dest=lat,lon,nome
 {const h=new URLSearchParams(location.hash.slice(1)),le=k=>{const m=(h.get(k)||'').match(/^(-?[\d.]+),(-?[\d.]+),(.+)$/);return m&&{p:[+m[1],+m[2]],nome:m[3].slice(0,60)}},d=le('dest');
 if(d&&S.st!=='on'&&S.st!=='pausa'){if(S.st==='novo'){S.dest=d;S.via=le('via')}}}
-$('troca').onclick=()=>{S.dest=S.rota=S.via=null;S.passou=false;S.tr=[];S.movR=0;S.cheg=0;msg='';$('dest').value='';salvar();desenha();listas()};
+$('troca').onclick=()=>{S.dest=S.rota=S.via=null;S.passou=false;S.marcas=[];S.tr=[];S.movR=0;S.cheg=0;msg='';$('dest').value='';salvar();desenha();listas()};
 
 function ponto(pos){
   if(S.st!=='on')return;
@@ -283,10 +302,15 @@ function desenha(){
   if(pm){const f=fora>=4;$('gd').textContent=f?'Fora da rota':longe(pm.q-S.rota.q);$('gt').textContent=f?'Recalculando o caminho...':pm.t;$('voz').textContent=voz?'Voz ligada, tocar para desligar':'Voz desligada, tocar para ligar'}
   const D=S.dest,R=S.rota;$('temdest').hidden=!D;$('fd').hidden=!!D||S.st==='fim';$('cheg').hidden=!D&&S.st==='fim';$('msg').textContent=msg;$('troca').hidden=S.st==='fim';
   if(D){
-    $('destnome').textContent=(S.cheg?'Chegou em ':'Chegada em ')+D.nome;
-    $('eta').textContent=S.cheg?hora(S.cheg):R&&S.st!=='fim'?hora(chegada()):'--:--';
-    $('falta').textContent=S.cheg?'':R?'Faltam '+Math.round((R.dist-R.q)/1000)+' km':S.st==='on'?'Calculando a rota...':'A previsão aparece quando você iniciar';
-    $('viatxt').textContent=S.via?(S.passou?'Já passou por ':'Passando por ')+S.via.nome:'';$('pula').hidden=!S.via||S.passou||!!S.cheg||S.st==='fim';
+    const ls=R&&S.st!=='fim'&&!S.cheg?[...etapas(),{nome:D.nome,q:R.dist,e:R.tot}]:[],px=ls[0];
+    $('destnome').textContent=S.cheg?'Chegou em '+D.nome:px?(ls.length>1?'Próxima parada: ':'Destino final: ')+px.nome:'Destino final: '+D.nome;
+    $('eta').textContent=S.cheg?hora(S.cheg):px?hora(chegada(px.e)):'--:--';
+    $('falta').textContent=S.cheg?'':px?'Faltam '+longe(Math.max(0,px.q-R.q)):S.st==='on'?'Calculando a rota...':S.st==='fim'?'':'A previsão aparece quando você iniciar';
+    const ul=$('etapas');ul.textContent='';
+    const linha=(a,b,c)=>{const li=document.createElement('li'),x=document.createElement('div'),y=document.createElement('b');li.className=c;x.textContent=a;y.textContent=b;li.append(x,y);ul.append(li)};
+    for(const k of ls.slice(1))linha(k.nome,hora(chegada(k.e)),'');
+    for(const k of S.marcas)linha(k.nome,'passou '+hora(k.t),'foi');
+    $('pula').hidden=!S.via||S.passou||!!S.cheg||S.st==='fim';
     const x=saldo()+(S.cheg||S.st!=='on'?0:esp/1000);
     $('delta').textContent=!R||!S.tr.length?'':Math.abs(x)<60?'No tempo normal da rota':mins(x)+(x>0?' a mais':' a menos')+' que o tempo normal';
     $('delta').className=x>=60?'perde':'';
