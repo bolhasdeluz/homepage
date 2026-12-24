@@ -458,6 +458,14 @@ function revelar(vencedor, posicao, aoTerminar){
    chama "sortear"), pra já mostrar exatamente como vai anunciar o
    próximo prêmio e sortear na tela, igual vai ser no dia. */
 const MODO_TESTE = new URLSearchParams(location.search).get('teste') === '1';
+
+// MODO REPETIR — reapresenta a animação de um sorteio que já aconteceu de
+// verdade (ex: resorteio feito pela rifa-redesortear.html), sem sortear
+// nada de novo, só pra dar tempo de começar a gravar a tela antes de
+// clicar — usa os mesmos dados (número/nome/prêmio) que já foram
+// sorteados, lidos da própria URL.
+const paramsRepetir = new URLSearchParams(location.search);
+const MODO_REPETIR = paramsRepetir.get('repetir') === '1';
 let testePosicao = 0; // 0..3, cicla
 let testePremios = ['Prêmio de teste 1', 'Prêmio de teste 2', 'Prêmio de teste 3', 'Prêmio de teste 4'];
 let testeTitulo = 'Modo teste';
@@ -481,6 +489,24 @@ function simularSorteioTeste(){
 }
 
 async function iniciar(){
+  if (MODO_REPETIR) {
+    const numero = paramsRepetir.get('numero') || '000';
+    const vencedor = { numero, nome: paramsRepetir.get('nome') || '', premio: paramsRepetir.get('premio') || '' };
+    const posicao = parseInt(paramsRepetir.get('posicao'), 10) || 1;
+    const largura = Math.max(2, numero.length);
+    $('#premio-titulo').textContent = paramsRepetir.get('titulo') || 'Reapresentação do sorteio';
+    $('#premio-desc').textContent = '🎬 Clique no botão quando estiver gravando a tela';
+    const btn = $('#btn-sortear-real');
+    btn.textContent = '🎬 Rodar a animação';
+    btn.classList.remove('oculto');
+    btn.addEventListener('click', () => {
+      animarSorteio(vencedor, posicao, largura, () => {
+        $('#premio-desc').textContent = '🎬 Clique de novo pra repetir';
+      });
+    });
+    ajustarTextosDaCena();
+    return;
+  }
   if (MODO_TESTE) {
     $('#faixa-teste').classList.remove('oculto');
     $('#btn-teste').classList.remove('oculto');
