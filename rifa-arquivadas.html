@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rifas arquivadas — Bolhas de Luz</title>
+<style>
+body{font-family:'DM Sans',system-ui,sans-serif;background:#fdf8f3;color:#2e1a0e;margin:0;padding:20px;max-width:860px;margin:0 auto}
+h1{font-family:'Playfair Display',serif;font-size:1.3rem;margin:0 0 4px}
+p.sub{color:#8a7a6e;margin:0 0 20px;font-size:.9rem}
+.rifa{background:#fff;border:1px solid #e8dfd3;border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.rifa summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rifa summary::-webkit-details-marker{display:none}
+.rifa h2{font-size:1rem;margin:0 0 2px}
+.rifa .status{font-size:.75rem;color:#8a7a6e}
+.chev{color:#8a7a6e;font-size:.8rem}
+.stats{display:flex;gap:16px;flex-wrap:wrap;margin:14px 0;font-size:.85rem}
+.stats b{display:block;font-size:1.1rem}
+.premios{font-size:.85rem;margin:10px 0}
+.venc{font-size:.85rem;padding:4px 0}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.8rem}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #f0e8dd}
+th{color:#8a7a6e;font-weight:600}
+.badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:.72rem;font-weight:600}
+.badge.pago{background:#eafaf0;color:#2e7d4f}
+.badge.reservado{background:#fff6e0;color:#8a6d1a}
+.badge.livre{background:#f3eee6;color:#8a7a6e}
+input.filtro{width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #e8dfd3;border-radius:8px;margin-top:10px;font-size:.85rem}
+#status{color:#8a7a6e;font-size:.9rem;margin:20px 0}
+</style>
+</head>
+<body>
+<h1>🗂️ Rifas arquivadas</h1>
+<p class="sub">Histórico completo — nada foi apagado ao arquivar. Clique numa rifa pra ver os números, compradores e vencedores.</p>
+<div id="status">Carregando...</div>
+<div id="lista"></div>
+
+<script>
+const API = '/api/rifa';
+let senha = sessionStorage.getItem('rifaSorteioSenha') || '';
+let rifasCache = [];
+
+function fmtData(ts) { return ts ? new Date(ts).toLocaleString('pt-BR') : '—'; }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function carregar() {
+  const statusEl = document.getElementById('status');
+  if (!senha) {
+    senha = (prompt('Senha de admin:') || '').trim();
+    if (!senha) { statusEl.textContent = 'Precisa da senha de admin pra continuar.'; return; }
+    sessionStorage.setItem('rifaSorteioSenha', senha);
+  }
+  statusEl.textContent = 'Carregando...';
+  try {
+    const res = await fetch(API + '?historico=1', { headers: { 'X-Admin-Password': senha } });
+    if (res.status === 401 || res.status === 403) {
+      sessionStorage.removeItem('rifaSorteioSenha'); senha = '';
+      statusEl.textContent = 'Senha incorreta. Recarregue a página pra tentar de novo.';
+      return;
+    }
+    const rifas = await res.json();
+    rifasCache = Array.isArray(rifas) ? rifas : [];
+    if (!rifasCache.length) { statusEl.textContent = 'Nenhuma rifa encontrada.'; return; }
+    statusEl.textContent = '';
+    renderLista();
+  } catch (e) {
+    statusEl.textContent = 'Não consegui carregar — tenta recarregar a página.';
+  }
+}
+
+function contarStatus(numeros) {
+  const c = { pago: 0, reservado: 0, livre: 0 };
+  Object.values(numeros || {}).forEach(info => { c[info.status] = (c[info.status] || 0) + 1; });
+  return c;
+}
+
+function renderLista() {
+  const listaEl = document.getElementById('lista');
+  listaEl.innerHTML = rifasCache.map((r, idx) => {
+    const c = contarStatus(r.numeros);
+    const total = Object.keys(r.numeros || {}).length;
+    const premios = Array.isArray(r.premios) && r.premios.length ? r.premios : (r.premio ? [r.premio] : []);
+    const vencedores = Array.isArray(r.vencedores) ? r.vencedores : [];
+    const naoLivres = Object.entries(r.numeros || {})
+      .filter(([, info]) => info.status !== 'livre')
+      .sort((a, b) => a[0].localeCompare(b[0]));
+    return `
+      <details class="rifa">
+        <summary>
+          <div>
+            <h2>${esc(r.titulo || 'Sem título')}</h2>
+            <div class="status">${r.status === 'ativa' ? '🟢 ativa' : '📦 arquivada em ' + fmtData(r.encerradaEm)} · criada em ${fmtData(r.criadoEm)}</div>
+          </div>
+          <span class="chev">▸ ver detalhes</span>
+        </summary>
+        <div class="stats">
+          <div>Total de números<b>${total}</b></div>
+          <div>Pagos<b>${c.pago || 0}</b></div>
+          <div>Reservados<b>${c.reservado || 0}</b></div>
+          <div>Livres<b>${c.livre || 0}</b></div>
+        </div>
+        ${premios.length ? `<div class="premios"><b>Prêmios:</b> ${premios.map(esc).join(' · ')}</div>` : ''}
+        ${vencedores.length ? `<div><b>Ganhadores:</b>${vencedores.map(v => `<div class="venc">🏆 nº ${esc(v.numero)} — ${esc(v.nome || '—')} (${esc(v.premio || '')})</div>`).join('')}</div>` : ''}
+        <input class="filtro" placeholder="Filtrar por número, nome, e-mail ou telefone..." oninput="filtrarTabela(${idx}, this.value)">
+        <table id="tabela-${idx}">
+          <thead><tr><th>Número</th><th>Status</th><th>Nome</th><th>E-mail</th><th>Telefone</th></tr></thead>
+          <tbody>
+            ${naoLivres.map(([numero, info]) => `
+              <tr data-busca="${esc((numero + ' ' + (info.nome||'') + ' ' + (info.email||'') + ' ' + (info.telefone||'')).toLowerCase())}">
+                <td>${esc(numero)}</td>
+                <td><span class="badge ${esc(info.status)}">${esc(info.status)}</span></td>
+                <td>${esc(info.nome || '—')}</td>
+                <td>${esc(info.email || '—')}</td>
+                <td>${esc(info.telefone || '—')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </details>
+    `;
+  }).join('');
+}
+
+function filtrarTabela(idx, termo) {
+  const t = termo.trim().toLowerCase();
+  document.querySelectorAll(`#tabela-${idx} tbody tr`).forEach(tr => {
+    tr.style.display = !t || tr.dataset.busca.includes(t) ? '' : 'none';
+  });
+}
+
+carregar();
+</script>
+</body>
+</html>
