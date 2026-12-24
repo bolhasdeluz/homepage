@@ -566,6 +566,19 @@ export async function onRequest(context) {
       const rifa = await buscarAtiva(KV);
       if (!rifa) return json({ error: 'Não há rifa ativa no momento.' }, 404);
 
+      // ENCERRAR SEM CRIAR NOVA — arquiva a rifa atual (mesmo destino de
+      // quando uma rifa nova é criada: status vira "encerrada") mas sem
+      // abrir nenhuma rifa no lugar. Fica sem rifa ativa até a admin criar
+      // uma nova quando quiser — nada dos dados (números, compradores,
+      // vencedores) é apagado, só deixa de ser a ativa
+      if (acao === 'encerrar') {
+        if (!isAdmin) return json({ error: 'Não autorizado' }, 403);
+        rifa.status = 'encerrada';
+        rifa.encerradaEm = Date.now();
+        await KV.put(rifa.id, JSON.stringify(rifa));
+        return json({ encerrada: true });
+      }
+
       if (acao === 'reservar') {
         if (!quemEstaChamando && !isAdmin) return json({ error: 'Não autorizado' }, 401);
         const numero = String(body.numero || '');
