@@ -13,6 +13,7 @@ main{max-width:560px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 1
 #guia{position:sticky;top:0;z-index:2;background:#fff;color:#1b1b1b;border-radius:12px;padding:12px 14px;margin:0 0 12px;box-shadow:0 0 0 12px #00583a}
 #guia b{display:block;font-size:38px;line-height:1.05}#guia span{display:block;font-size:21px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
 #voz{margin-top:8px;min-height:44px;font-size:16px;color:#1b1b1b;border-color:#1b1b1b;width:100%}
+#share{display:flex;gap:8px;margin-bottom:8px}#share button{min-height:46px;font-size:16px}#share #cmpfim{flex:none}#shmsg{margin:0 0 8px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}#shmsg:empty{display:none}
 #status{margin:0;font-weight:600;min-height:24px}
 #status.erro{background:#ffd200;color:#1b1b1b;padding:10px 12px;border-radius:8px}
 #vel{font-size:min(42vw,190px);line-height:1;font-weight:800;text-align:center;letter-spacing:-.04em;margin-top:8px}
@@ -37,7 +38,7 @@ nav div{display:flex;gap:10px;max-width:528px;margin:auto}
 #cheg p{margin:0}#eta{font-size:44px;line-height:1.1;font-weight:800}#delta{font-weight:700}
 form{display:flex;gap:8px;margin-top:6px}input{flex:3;font:16px/1.2 inherit;font-family:inherit;min-height:48px;border-radius:10px;border:0;padding:0 12px;background:#fff;color:#1b1b1b}
 form button,#ops button,#troca,#pula{min-height:48px;font-size:16px}#ops button{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px}
-#etapas{list-style:none;padding:0;margin:8px 0 0}#etapas li{padding:6px 0;gap:10px}#etapas .foi{opacity:.75}
+#etapas{list-style:none;padding:0;margin:8px 0 0}#etapas li{padding:6px 0;gap:10px}#notap{font-size:14px}#etapas .foi{opacity:.75}
 #troca,#pula{margin-right:18px;border:0;padding:0;text-decoration:underline;flex:none;min-height:44px}
 .perde{color:#ffd200}li span{display:block;font-size:14px}
 .lado{display:contents}
@@ -58,9 +59,10 @@ small{display:block;margin-top:14px;font-size:14px}
 <main>
   <div class="lado">
   <section id="guia" hidden><b id="gd"></b><span id="gt"></span><button id="voz"></button></section>
+  <div id="share"><button id="cmp">Compartilhar minha localização</button><button id="cmpfim" hidden>Parar</button></div><p id="shmsg" role="status"></p>
   <p id="status" role="status">Toque em Iniciar antes de sair</p>
   <section id="cheg">
-    <div id="temdest" hidden><p id="destnome"></p><p id="eta"></p><p id="falta"></p><p id="delta"></p><ul id="etapas"></ul><button id="pula">Pular a parada</button><button id="troca">Trocar destino</button></div>
+    <div id="temdest" hidden><p id="destnome"></p><p id="eta"></p><p id="falta"></p><p id="delta"></p><ul id="etapas"></ul><p id="notap">Contando 15 min em cada parada</p><button id="pula">Pular a parada</button><button id="troca">Trocar destino</button></div>
     <form id="fd"><input id="dest" aria-label="Destino" placeholder="Para onde? Cidade ou endereço" enterkeyhint="search" autocomplete="off"><button>Buscar</button></form>
     <div id="ops"></div><p id="msg" role="status"></p>
   </section>
@@ -82,14 +84,14 @@ small{display:block;margin-top:14px;font-size:14px}
   <h2>Velocidade ao longo da viagem</h2><canvas id="graf"></canvas>
   <h2>Paradas de 2 min ou mais</h2><ol id="paradas"></ol>
   <div id="exp"><button id="csv">Baixar planilha</button><button id="gpx">Baixar rota (GPX)</button></div>
-  <small>As instruções de caminho não consideram trânsito, obras nem bloqueios. A sinalização da estrada vale mais. Deixe esta página aberta e a tela ligada: com a tela bloqueada ou em outro app, o GPS pausa. A viagem fica salva só neste celular. Se você usar o destino, a busca e sua posição vão para serviços de mapa externos (Nominatim, Photon e OSRM). Rotas: OSRM, dados © colaboradores do OpenStreetMap.</small>
+  <small>As instruções de caminho não consideram trânsito, obras nem bloqueios. A sinalização da estrada vale mais. Deixe esta página aberta e a tela ligada: com a tela bloqueada ou em outro app, o GPS pausa. A viagem fica salva só neste celular. Se você compartilhar a localização, quem tiver o link vê sua posição atual até você tocar em Parar. Se você usar o destino, a busca e sua posição vão para serviços de mapa externos (Nominatim, Photon e OSRM). Rotas: OSRM, dados © colaboradores do OpenStreetMap.</small>
 </main>
 <nav><div><button id="b1" class="p">Iniciar</button><button id="b2" hidden>Encerrar</button></div></nav>
 <script>
 {
 const $=i=>document.getElementById(i), KEY='viagem-gps-v1';
 // tempos em ms, distancias em metros, velocidade em m/s
-const nova=()=>({st:'novo',ini:0,fim:0,dist:0,mov:0,par:0,sem:0,max:0,pts:[],stops:[],stop:null,last:null,anc:null,dest:null,via:null,passou:false,rota:null,tr:[],movR:0,cheg:0,marcas:[]});
+const nova=()=>({st:'novo',ini:0,fim:0,dist:0,mov:0,par:0,sem:0,max:0,pts:[],stops:[],stop:null,last:null,anc:null,dest:null,via:null,passou:false,rota:null,tr:[],movR:0,cheg:0,marcas:[],fic:null,share:null});
 let S=nova(), watch=null, lock=null, vel=0, lastSave=0, erro='', conf=false, confT;
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.pts){S=Object.assign(nova(),x);if(S.rota&&!S.rota.man&&!S.cheg)S.rota=null}}catch(e){}
 const salvar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));lastSave=Date.now()}catch(e){erro='Não consegui salvar no celular. Não feche esta página.'}};
@@ -181,7 +183,7 @@ function progresso(p,dt,parada){
   const tam=Math.min(20000,Math.max(2000,R.dist/12));
   if(!T||T.d>=tam){T={n:R.n[o?o.n:0]||'',t:Date.now()-dt,d:0,r:0,e:0,p:0};S.tr.push(T)}
   T.d+=dq;T.r+=dt/1000;T.e+=de;if(parada)T.p+=dt/1000;else S.movR+=dt/1000;
-  marca();
+  marca();pausas(p,dt,parada);
   if(R.dist-R.q<150&&(!S.via||S.passou)){S.cheg=Date.now();salvar()}
 }
 // pracas de pedagio da Freeway (BR-290); entram como parada se estiverem na rota
@@ -197,10 +199,53 @@ function etapas(){ // proximas paradas em ordem: q metros e e segundos desde o i
   }
   return R.et;
 }
+const PAUSA=15*60000; // tempo previsto em cada parada
+function previsoes(){ // paradas + destino com horario; desconta da pausa o que ja ficou parada nela
+  const agora=Date.now(),esp=S.stop&&S.last?agora-S.last.t:0,l=[...etapas(),{nome:S.dest.nome,q:S.rota.dist,e:S.rota.tot,fim:1}];
+  let soma=S.fic?Math.max(0,PAUSA-S.fic.f-esp):0;
+  return l.map(k=>{const h=chegada(k.e)+soma;if(!k.fim)soma+=Math.max(0,PAUSA-(k.f||0)-(k.ped&&k.q-S.rota.q<1500?esp:0));return{nome:k.nome,q:k.q,h,fim:k.fim}});
+}
+function pausas(p,dt,parada){
+  const k=etapas()[0];if(parada&&k&&k.ped&&k.q-S.rota.q<1500)k.f=(k.f||0)+dt; // fila do pedagio
+  if(S.fic){if(metros(p,S.fic.p)>500)S.fic=null;else if(parada)S.fic.f+=dt}
+}
 function marca(){
   const l=etapas();
-  for(let i=0;i<l.length;){const k=l[i];if(k.via?S.passou:S.rota.q>=k.q){S.marcas.push({nome:k.nome,t:Date.now()});l.splice(i,1)}else i++}
+  for(let i=0;i<l.length;){const k=l[i];if(k.via?S.passou:S.rota.q>=k.q){S.marcas.push({nome:k.nome,t:Date.now()});if(k.via&&S.via&&S.last&&metros(S.last.p,S.via.p)<600)S.fic={p:S.via.p,f:0};l.splice(i,1)}else i++}
 }
+// ---- localizacao ao vivo para quem tem o link ----
+let dono='',enviando=false,ultEnv=0,shmsg='';
+try{const k=new URLSearchParams(location.hash.slice(1)).get('dono');if(k)localStorage.setItem('viagem-dono',k);dono=localStorage.getItem('viagem-dono')||k||''}catch(e){}
+if(/[#&]dono=/.test(location.hash))history.replaceState(null,'',location.pathname+location.hash.replace(/([#&])dono=[^&]*&?/,'$1').replace(/[#&]$/,'')); // a chave nao fica no endereco
+const api=(m,v,b)=>fetch('/api/viagem-ao-vivo',{method:m,headers:{'X-Viagem':v,'X-Viagem-Dono':dono,'Content-Type':'application/json'},body:b,keepalive:true});
+async function envia(ja){
+  if(!S.share||enviando||!ja&&(S.st!=='on'||Date.now()-ultEnv<60000))return;
+  const u=S.last||S.ult;if(!u)return;
+  enviando=true;ultEnv=Date.now();const v=S.share;
+  const viva=S.st==='on'&&!S.cheg&&S.rota&&S.dest;
+  try{
+    const q=await api('POST',v,JSON.stringify({t:u.t,p:u.p,v:vel*3.6,st:S.st==='on'?(S.cheg?'chegou':'on'):S.st,par:S.stop?S.stop.t:0,cheg:S.cheg,dest:S.dest?S.dest.nome:'',
+      et:viva?previsoes().map(k=>({n:k.nome,h:k.h})):[],ok:S.marcas.map(k=>({n:k.nome,h:k.t}))}));
+    if(q.status===403){shmsg='Este navegador não tem a chave para compartilhar. Abra o link da viagem que tem a chave.';S.share=null}
+    else if(!q.ok)throw 0;else if(shmsg.startsWith('Sem internet'))shmsg='';
+  }catch(e){if(S.share)shmsg='Sem internet para enviar a posição. Tento de novo em instantes.'}
+  if(S.share!==v&&v)api('DELETE',v).catch(()=>{}); // parou de compartilhar no meio do envio
+  enviando=false;desenha();
+}
+$('cmp').onclick=async()=>{
+  if(!dono){shmsg='Este navegador não tem a chave para compartilhar. Abra o link da viagem que tem a chave.';return desenha()}
+  if(!S.share){S.share=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');salvar()}
+  const url=location.origin+'/viagem-ao-vivo#'+S.share;shmsg='';
+  envia(true);desenha();
+  try{if(navigator.share)return await navigator.share({text:'Acompanha minha viagem ao vivo:',url})}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);shmsg='Link copiado. Cole na conversa.'}catch(e){shmsg='Copie este link: '+url}
+  desenha();
+};
+$('cmpfim').onclick=async()=>{
+  const v=S.share;S.share=null;salvar();shmsg='Parando...';desenha();
+  try{const q=await api('DELETE',v);if(!q.ok)throw 0;shmsg='Localização desligada. O link não mostra mais nada em até 2 minutos.'}catch(e){S.share=v;salvar();shmsg='Sem internet para desligar. Toque em Parar de novo.'}
+  desenha();
+};
 function saldo(){let x=0;for(const t of S.tr)x+=t.r-t.e;return x}
 function chegada(e){
   // ajusta o que falta pelo seu ritmo andando, depois de 10 min de rota
@@ -219,7 +264,7 @@ $('fd').onsubmit=async e=>{
     const j=await lugares(q);
     msg=j.length?'Qual destes?':'Não achei. Tente com a cidade junto.';
     for(const l of j){const b=document.createElement('button');b.type='button';b.textContent=l.display_name;
-      b.onclick=()=>{S.via=null;S.passou=false;S.marcas=[];S.dest={nome:l.display_name.split(',').slice(0,2).join(','),p:[+l.lat,+l.lon]};S.rota=null;S.tr=[];S.movR=0;S.cheg=0;ultPed=0;fora=0;msg='';$('ops').textContent='';salvar();if(S.last)tracar(S.last.p);desenha()};
+      b.onclick=()=>{S.via=null;S.passou=false;S.marcas=[];S.fic=null;S.dest={nome:l.display_name.split(',').slice(0,2).join(','),p:[+l.lat,+l.lon]};S.rota=null;S.tr=[];S.movR=0;S.cheg=0;ultPed=0;fora=0;msg='';$('ops').textContent='';salvar();if(S.last)tracar(S.last.p);desenha()};
       $('ops').append(b)}
   }catch(x){msg='A busca falhou. Tente de novo ou cole as coordenadas do lugar, tipo -29.33, -49.72.'}
   desenha();
@@ -228,7 +273,7 @@ $('pula').onclick=()=>{S.passou=true;ultPed=0;if(S.last)tracar(S.last.p);salvar(
 // link com roteiro pronto: #via=lat,lon,nome&dest=lat,lon,nome
 {const h=new URLSearchParams(location.hash.slice(1)),le=k=>{const m=(h.get(k)||'').match(/^(-?[\d.]+),(-?[\d.]+),(.+)$/);return m&&{p:[+m[1],+m[2]],nome:m[3].slice(0,60)}},d=le('dest');
 if(d&&S.st!=='on'&&S.st!=='pausa'){if(S.st==='novo'){S.dest=d;S.via=le('via')}}}
-$('troca').onclick=()=>{S.dest=S.rota=S.via=null;S.passou=false;S.marcas=[];S.tr=[];S.movR=0;S.cheg=0;msg='';$('dest').value='';salvar();desenha();listas()};
+$('troca').onclick=()=>{S.dest=S.rota=S.via=null;S.passou=false;S.marcas=[];S.fic=null;S.tr=[];S.movR=0;S.cheg=0;msg='';$('dest').value='';salvar();desenha();listas()};
 
 function ponto(pos){
   if(S.st!=='on')return;
@@ -253,7 +298,7 @@ function ponto(pos){
     if(!buraco&&c.accuracy<=40&&v>S.max)S.max=v;
   }
   progresso(p,dt,!!S.stop);
-  vel=S.stop?0:v;S.last={t,p};avisa();
+  vel=S.stop?0:v;S.last={t,p};avisa();S.ult=S.last;envia();
   const u=S.pts[S.pts.length-1];
   if(!u||t-u[0]>=5000)S.pts.push([t,+p[0].toFixed(6),+p[1].toFixed(6),+vel.toFixed(1)]);
   if(t-lastSave>10000)salvar();
@@ -269,17 +314,17 @@ function liga(){
   watch=navigator.geolocation.watchPosition(ponto,falha,{enableHighAccuracy:true,maximumAge:0,timeout:30000});tela();
 }
 function desliga(){if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;try{lock&&lock.release()}catch(e){}lock=null;vel=0}
-function fecha(){const t=Date.now();if(S.last&&S.stop)S.par+=t-S.last.t;fechaParada(t);S.last=null;S.anc=null}
+function fecha(){const t=Date.now();if(S.last)S.ult=S.last;if(S.last&&S.stop)S.par+=t-S.last.t;fechaParada(t);S.last=null;S.anc=null}
 
 $('b1').onclick=()=>{
   if(S.st==='on'){fecha();S.st='pausa';desliga()}
-  else if(S.st==='fim'){if(!conf){pede();return desenha()}S=nova();ultPed=0;msg='';listas()}
+  else if(S.st==='fim'){if(!conf){pede();return desenha()}if(S.share)api('DELETE',S.share).catch(()=>{});shmsg='';S=nova();ultPed=0;msg='';listas()}
   else{if(S.st==='novo')S.ini=Date.now();S.st='on';erro='';liga()}
-  conf=false;salvar();desenha();
+  conf=false;salvar();desenha();ultEnv=0;envia(true);
 };
 $('b2').onclick=()=>{
   if(!conf){pede();return desenha()}
-  conf=false;if(S.st==='on')fecha();S.st='fim';S.fim=Date.now();desliga();salvar();desenha();
+  conf=false;if(S.st==='on')fecha();S.st='fim';S.fim=Date.now();desliga();salvar();desenha();envia(true);
 };
 function pede(){conf=true;clearTimeout(confT);confT=setTimeout(()=>{conf=false;desenha()},4000)}
 
@@ -298,17 +343,19 @@ function desenha(){
   $('max').textContent=kmh(S.max)+' km/h';
   $('semreg').hidden=S.sem<1000;
   $('semreg').textContent='Sem registro por '+dur(S.sem)+' (tela bloqueada ou sem sinal). Nesse trecho a distância é em linha reta.';
+  $('cmp').textContent=S.share?'Ao vivo: mandar o link':'Compartilhar minha localização';$('cmpfim').hidden=!S.share;$('shmsg').textContent=shmsg||(S.share&&!S.last&&!S.ult?'Quem abrir o link vê sua posição depois que você tocar em Iniciar.':'');
   const pm=on&&!S.cheg?proxima():null;$('guia').hidden=!pm;
   if(pm){const f=fora>=4;$('gd').textContent=f?'Fora da rota':longe(pm.q-S.rota.q);$('gt').textContent=f?'Recalculando o caminho...':pm.t;$('voz').textContent=voz?'Voz ligada, tocar para desligar':'Voz desligada, tocar para ligar'}
   const D=S.dest,R=S.rota;$('temdest').hidden=!D;$('fd').hidden=!!D||S.st==='fim';$('cheg').hidden=!D&&S.st==='fim';$('msg').textContent=msg;$('troca').hidden=S.st==='fim';
   if(D){
-    const ls=R&&S.st!=='fim'&&!S.cheg?[...etapas(),{nome:D.nome,q:R.dist,e:R.tot}]:[],px=ls[0];
+    const ls=R&&S.st!=='fim'&&!S.cheg?previsoes():[],px=ls[0];
     $('destnome').textContent=S.cheg?'Chegou em '+D.nome:px?(ls.length>1?'Próxima parada: ':'Destino final: ')+px.nome:'Destino final: '+D.nome;
-    $('eta').textContent=S.cheg?hora(S.cheg):px?hora(chegada(px.e)):'--:--';
+    $('eta').textContent=S.cheg?hora(S.cheg):px?hora(px.h):'--:--';
     $('falta').textContent=S.cheg?'':px?'Faltam '+longe(Math.max(0,px.q-R.q)):S.st==='on'?'Calculando a rota...':S.st==='fim'?'':'A previsão aparece quando você iniciar';
     const ul=$('etapas');ul.textContent='';
     const linha=(a,b,c)=>{const li=document.createElement('li'),x=document.createElement('div'),y=document.createElement('b');li.className=c;x.textContent=a;y.textContent=b;li.append(x,y);ul.append(li)};
-    for(const k of ls.slice(1))linha(k.nome,hora(chegada(k.e)),'');
+    for(const k of ls.slice(1))linha(k.nome,hora(k.h),'');
+    $('notap').hidden=ls.length<2&&!S.fic;
     for(const k of S.marcas)linha(k.nome,'passou '+hora(k.t),'foi');
     $('pula').hidden=!S.via||S.passou||!!S.cheg||S.st==='fim';
     const x=saldo()+(S.cheg||S.st!=='on'?0:esp/1000);
@@ -365,7 +412,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)salvar();el
 addEventListener('pagehide',salvar);addEventListener('resize',graficos);
 if(S.st==='on')liga();
 desenha();listas();graficos();
-setInterval(desenha,1000);setInterval(()=>{if(!document.hidden){listas();graficos()}},5000);
+setInterval(desenha,1000);setInterval(()=>envia(),5000);setInterval(()=>{if(!document.hidden){listas();graficos()}},5000);
 }
 </script>
 </body>
