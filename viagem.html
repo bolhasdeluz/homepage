@@ -10,6 +10,9 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:#00583a;color:#fff;font:16px/1.45 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:560px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom))}
+#guia{position:sticky;top:0;z-index:2;background:#fff;color:#1b1b1b;border-radius:12px;padding:12px 14px;margin:0 0 12px;box-shadow:0 0 0 12px #00583a}
+#guia b{display:block;font-size:38px;line-height:1.05}#guia span{display:block;font-size:21px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
+#voz{margin-top:8px;min-height:44px;font-size:16px;color:#1b1b1b;border-color:#1b1b1b;width:100%}
 #status{margin:0;font-weight:600;min-height:24px}
 #status.erro{background:#ffd200;color:#1b1b1b;padding:10px 12px;border-radius:8px}
 #vel{font-size:min(42vw,190px);line-height:1;font-weight:800;text-align:center;letter-spacing:-.04em;margin-top:8px}
@@ -36,19 +39,33 @@ form{display:flex;gap:8px;margin-top:6px}input{flex:3;font:16px/1.2 inherit;font
 form button,#ops button,#troca,#pula{min-height:48px;font-size:16px}#ops button{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px}
 #troca,#pula{margin-right:18px;border:0;padding:0;text-decoration:underline;flex:none;min-height:44px}
 .perde{color:#ffd200}li span{display:block;font-size:14px}
+.lado{display:contents}
+@media(orientation:landscape) and (max-height:560px){
+main{max-width:1000px;display:grid;grid-template-columns:1.15fr 1fr;gap:0 16px;align-items:start;padding:10px max(16px,env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.lado{display:block}main>:not(.lado){grid-column:1/-1}
+#guia{position:static;box-shadow:none;margin-bottom:8px;padding:10px 14px}#guia b{font-size:34px}#guia span{font-size:19px}
+#vel{font-size:26vh;margin:0;display:inline-block}.kmh{display:inline-block;margin:0 0 0 8px}
+#cheg{padding:8px 14px;margin:6px 0 0}#eta{font-size:32px}
+dl div{padding:5px 12px}dd{font-size:20px;line-height:1.25}dt{font-size:13px}
+nav{padding:6px max(16px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}nav button{min-height:44px}
+}
 [hidden]{display:none!important}
 small{display:block;margin-top:14px;font-size:14px}
 </style>
 </head>
 <body>
 <main>
+  <div class="lado">
+  <section id="guia" hidden><b id="gd"></b><span id="gt"></span><button id="voz"></button></section>
   <p id="status" role="status">Toque em Iniciar antes de sair</p>
-  <div id="vel">0</div><p class="kmh">km/h</p>
   <section id="cheg">
     <div id="temdest" hidden><p id="destnome"></p><p id="eta"></p><p id="falta"></p><p id="viatxt"></p><p id="delta"></p><button id="pula">Pular a parada</button><button id="troca">Trocar destino</button></div>
     <form id="fd"><input id="dest" aria-label="Destino" placeholder="Para onde? Cidade ou endereço" enterkeyhint="search" autocomplete="off"><button>Buscar</button></form>
     <div id="ops"></div><p id="msg" role="status"></p>
   </section>
+  </div>
+  <div class="lado">
+  <div id="vel">0</div><p class="kmh">km/h</p>
   <dl>
     <div><dt>Distância</dt><dd id="dist"></dd></div>
     <div><dt>Tempo total</dt><dd id="total"></dd></div>
@@ -57,13 +74,14 @@ small{display:block;margin-top:14px;font-size:14px}
     <div><dt>Média andando</dt><dd id="med"></dd></div>
     <div><dt>Máxima</dt><dd id="max"></dd></div>
   </dl>
+  </div>
   <small id="semreg" hidden></small>
   <div id="sectr" hidden><h2>Onde você ganhou e perdeu tempo</h2><ol id="trechos"></ol><small>Comparado ao tempo normal da rota, sem trânsito.</small></div>
   <h2>Trajeto</h2><canvas id="rota"></canvas>
   <h2>Velocidade ao longo da viagem</h2><canvas id="graf"></canvas>
   <h2>Paradas de 2 min ou mais</h2><ol id="paradas"></ol>
   <div id="exp"><button id="csv">Baixar planilha</button><button id="gpx">Baixar rota (GPX)</button></div>
-  <small>Deixe esta página aberta e a tela ligada: com a tela bloqueada ou em outro app, o GPS pausa. A viagem fica salva só neste celular. Se você usar o destino, a busca e sua posição vão para serviços de mapa externos (Nominatim, Photon e OSRM). Rotas: OSRM, dados © colaboradores do OpenStreetMap.</small>
+  <small>As instruções de caminho não consideram trânsito, obras nem bloqueios. A sinalização da estrada vale mais. Deixe esta página aberta e a tela ligada: com a tela bloqueada ou em outro app, o GPS pausa. A viagem fica salva só neste celular. Se você usar o destino, a busca e sua posição vão para serviços de mapa externos (Nominatim, Photon e OSRM). Rotas: OSRM, dados © colaboradores do OpenStreetMap.</small>
 </main>
 <nav><div><button id="b1" class="p">Iniciar</button><button id="b2" hidden>Encerrar</button></div></nav>
 <script>
@@ -72,17 +90,46 @@ const $=i=>document.getElementById(i), KEY='viagem-gps-v1';
 // tempos em ms, distancias em metros, velocidade em m/s
 const nova=()=>({st:'novo',ini:0,fim:0,dist:0,mov:0,par:0,sem:0,max:0,pts:[],stops:[],stop:null,last:null,anc:null,dest:null,via:null,passou:false,rota:null,tr:[],movR:0,cheg:0});
 let S=nova(), watch=null, lock=null, vel=0, lastSave=0, erro='', conf=false, confT;
-try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.pts)S=Object.assign(nova(),x)}catch(e){}
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.pts){S=Object.assign(nova(),x);if(S.rota&&!S.rota.man&&!S.cheg)S.rota=null}}catch(e){}
 const salvar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));lastSave=Date.now()}catch(e){erro='Não consegui salvar no celular. Não feche esta página.'}};
 const metros=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371000};
 const fechaParada=t=>{if(S.stop){if(t-S.stop.t>=120000)S.stops.push({t:S.stop.t,f:t,p:S.stop.p});S.stop=null}};
+
+// ---- instrucoes de caminho ----
+let voz=true,liberada=false;try{voz=localStorage.getItem('viagem-voz')!=='0'}catch(e){}
+const LADO={left:'à esquerda',right:'à direita','slight left':'levemente à esquerda','slight right':'levemente à direita','sharp left':'tudo à esquerda','sharp right':'tudo à direita'};
+function manobra(st,fim){ // texto da manobra, ou '' se nao precisa avisar
+  const k=st.maneuver;if(!k)return'';const t=k.type,md=k.modifier||'',l=LADO[md],rua=st.name||st.ref||'';
+  const sent=st.destinations?', sentido '+st.destinations.split(',').slice(0,2).join(', ').replace(/^.*?: */,''):rua?': '+rua:'';
+  if(t==='arrive')return fim;
+  if(['depart','new name','notification','exit roundabout','exit rotary'].includes(t))return'';
+  if(['roundabout','rotary','roundabout turn'].includes(t))return'Na rotatória, '+(k.exit?'pegue a '+k.exit+'ª saída':l?'siga '+l:'siga em frente')+sent;
+  if(md==='uturn')return'Faça o retorno'+sent;
+  if(t==='off ramp')return'Pegue a saída '+(st.exits?st.exits+' ':'')+(l||'')+sent;
+  if(!l)return'';
+  if(t==='on ramp')return'Pegue o acesso '+l+sent;
+  if(t==='merge')return'Entre na via '+l+sent;
+  if(t==='fork')return'Mantenha-se '+l.replace('levemente ','')+sent;
+  return(md.startsWith('slight')?'Siga ':'Vire ')+l+sent;
+}
+function fala(t){if(!voz||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';speechSynthesis.speak(u)}catch(e){}}
+// o iPhone so fala depois de um toque na tela
+addEventListener('click',()=>{if(!liberada&&window.speechSynthesis){liberada=true;try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}}},true);
+const longe=m=>m>=1000?(m/1000).toLocaleString('pt-BR',{maximumFractionDigits:m<10000?1:0})+' km':Math.max(10,Math.round(m/10)*10)+' m';
+const proxima=()=>S.rota&&S.rota.man?S.rota.man.find(k=>k.q>S.rota.q+5):null;
+function avisa(){
+  const k=proxima();if(!k||S.cheg||fora)return;
+  const d=k.q-S.rota.q,perto=Math.max(60,vel*7),n=d<=perto?3:d<=Math.max(300,vel*20)?2:d<=1000&&vel>14?1:0;
+  if(n>(k.n||0)){k.n=n;fala((n===3?'':'Em '+longe(d).replace(/ km$/,' quilômetros').replace(/ m$/,' metros')+', ')+k.t)}
+}
+$('voz').onclick=()=>{voz=!voz;try{localStorage.setItem('viagem-voz',voz?'1':'0')}catch(e){}if(voz)fala('Voz ligada');else try{speechSynthesis.cancel()}catch(e){}desenha()};
 
 // ---- destino, previsao e trechos ----
 let pedindo=false,ultPed=0,fora=0,msg='';
 const busca=async u=>{const a=new AbortController(),t=setTimeout(()=>a.abort(),15000);try{const q=await fetch(u,{signal:a.signal});if(!q.ok)throw 0;return await q.json()}finally{clearTimeout(t)}};
 const resto=()=>S.rota?S.rota.tot-S.rota.e:0;
 async function tracar(p){
-  if(!S.dest||pedindo||Date.now()-ultPed<30000)return;
+  if(!S.dest||pedindo||Date.now()-ultPed<12000)return;
   pedindo=true;ultPed=Date.now();const alvo=S.dest,via=S.via&&!S.passou?S.via:null;
   try{
     const j=await busca('https://router.project-osrm.org/route/v1/driving/'+p[1]+','+p[0]+(via?';'+via.p[1]+','+via.p[0]:'')+';'+alvo.p[1]+','+alvo.p[0]+'?overview=false&steps=true&geometries=geojson');
@@ -90,9 +137,10 @@ async function tracar(p){
     if(S.dest!==alvo||via&&S.via!==via)return;
     let vi=null;
     // g: [lat,lon,metros acumulados,segundos acumulados,indice do nome]
-    const g=[],n=[];let m=0,s=0;
-    for(const [li,leg] of j.routes[0].legs.entries())for(const st of leg.steps){
+    const g=[],n=[],man=[];let m=0,s=0;const legs=j.routes[0].legs;
+    for(const [li,leg] of legs.entries())for(const st of leg.steps){
       if(li===1&&vi===null)vi=g.length-1;
+      const tx=manobra(st,li<legs.length-1?'Parada: '+via.nome:'Chegada: '+alvo.nome);if(tx)man.push({q:Math.round(m),t:tx});
       const c=st.geometry.coordinates.map(q=>[q[1],q[0]]);let tam=0;for(let i=1;i<c.length;i++)tam+=metros(c[i-1],c[i]);
       const nome=st.ref||st.name||'';if(n[n.length-1]!==nome)n.push(nome);
       let ac=0,ult=0;
@@ -103,7 +151,7 @@ async function tracar(p){
       m+=st.distance;s+=st.duration;
     }
     const velho=S.rota?resto():null;
-    S.rota={g,n,tot:s,dist:m,vi,i:0,q:0,e:0};
+    S.rota={g,n,man,tot:s,dist:m,vi,i:0,q:0,e:0};
     if(velho!=null&&S.tr.length)S.tr[S.tr.length-1].e-=s-velho; // desvio alongou ou encurtou o caminho
     fora=0;msg='';salvar();
   }catch(e){if(S.dest===alvo)msg='Sem conexão para calcular a rota. Tento de novo em instantes.'}
@@ -124,10 +172,10 @@ function progresso(p,dt,parada){
   // antes da parada programada, so olha o trecho ate ela (ida e volta podem usar a mesma rua)
   if(S.via&&!S.passou&&metros(p,S.via.p)<300)S.passou=true;
   const lim=S.via&&!S.passou&&R.vi?R.vi+1:R.g.length;
-  let o=achar(p,R.i-1,Math.min(lim,R.i+12));if(!o||o.d>150)o=achar(p,R.i,lim)||o;
+  let o=achar(p,R.i-1,Math.min(lim,R.i+12));if(!o||o.d>80)o=achar(p,R.i,lim)||o;
   let de=0,dq=0;
-  if(o&&o.d<=250){fora=0;if(o.q>R.q){de=o.e-R.e;dq=o.q-R.q;R.q=o.q;R.e=o.e;R.i=o.i}}
-  else if(++fora>=4)tracar(p);
+  if(o&&o.d<=80){fora=0;if(o.q>R.q){de=o.e-R.e;dq=o.q-R.q;R.q=o.q;R.e=o.e;R.i=o.i}}
+  else if(!parada&&++fora>=4)tracar(p);
   let T=S.tr[S.tr.length-1];
   const tam=Math.min(20000,Math.max(2000,R.dist/12));
   if(!T||T.d>=tam){T={n:R.n[o?o.n:0]||'',t:Date.now()-dt,d:0,r:0,e:0,p:0};S.tr.push(T)}
@@ -186,7 +234,7 @@ function ponto(pos){
     if(!buraco&&c.accuracy<=40&&v>S.max)S.max=v;
   }
   progresso(p,dt,!!S.stop);
-  vel=S.stop?0:v;S.last={t,p};
+  vel=S.stop?0:v;S.last={t,p};avisa();
   const u=S.pts[S.pts.length-1];
   if(!u||t-u[0]>=5000)S.pts.push([t,+p[0].toFixed(6),+p[1].toFixed(6),+vel.toFixed(1)]);
   if(t-lastSave>10000)salvar();
@@ -231,6 +279,8 @@ function desenha(){
   $('max').textContent=kmh(S.max)+' km/h';
   $('semreg').hidden=S.sem<1000;
   $('semreg').textContent='Sem registro por '+dur(S.sem)+' (tela bloqueada ou sem sinal). Nesse trecho a distância é em linha reta.';
+  const pm=on&&!S.cheg?proxima():null;$('guia').hidden=!pm;
+  if(pm){const f=fora>=4;$('gd').textContent=f?'Fora da rota':longe(pm.q-S.rota.q);$('gt').textContent=f?'Recalculando o caminho...':pm.t;$('voz').textContent=voz?'Voz ligada, tocar para desligar':'Voz desligada, tocar para ligar'}
   const D=S.dest,R=S.rota;$('temdest').hidden=!D;$('fd').hidden=!!D||S.st==='fim';$('cheg').hidden=!D&&S.st==='fim';$('msg').textContent=msg;$('troca').hidden=S.st==='fim';
   if(D){
     $('destnome').textContent=(S.cheg?'Chegou em ':'Chegada em ')+D.nome;
