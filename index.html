@@ -3341,6 +3341,7 @@ async function pwaInscreverPush() {
     <div class="rf-admin-toolbar">
       <button class="rf-admin-btn" id="rf-btn-nova" style="display:none" onclick="rifaAbrirNova()">✨ Criar nova rifa</button>
       <button class="rf-admin-btn" id="rf-btn-editar" style="display:none" onclick="rifaAbrirEditar()">✎ Editar rifa</button>
+      <button class="rf-admin-btn" id="rf-btn-encerrar" style="display:none" onclick="rifaEncerrarSemNova()">📦 Arquivar (sem criar nova)</button>
       <button class="rf-admin-btn" id="rf-btn-atribuir" style="display:none" onclick="rifaToggleModoAtribuir()">🎫 Atribuir números</button>
       <button class="rf-admin-btn" id="rf-btn-lote100" style="display:none" onclick="rifaAbrirLote100()">📦 Atribuir em blocos de 100</button>
       <button class="rf-admin-btn" id="rf-btn-lote" style="display:none" onclick="rifaToggleModoLote()">🧾 Lançar compra</button>
@@ -9770,6 +9771,7 @@ async function rifaLoad() {
       : 'Não há nenhuma rifa ativa no momento ✦';
     vaziaEl.style.display = '';
     document.getElementById('rf-btn-editar').style.display = 'none';
+    document.getElementById('rf-btn-encerrar').style.display = 'none';
     document.getElementById('rf-btn-atribuir').style.display = 'none';
     document.getElementById('rf-btn-lote').style.display = 'none';
     document.getElementById('rf-btn-aumentar').style.display = 'none';
@@ -10144,6 +10146,7 @@ function rifaRenderPagina() {
   document.getElementById('rf-link-tela-sorteio').style.display = (admin && todosPagos.length) ? '' : 'none';
 
   document.getElementById('rf-btn-editar').style.display = admin ? '' : 'none';
+  document.getElementById('rf-btn-encerrar').style.display = admin ? '' : 'none';
   document.getElementById('rf-btn-atribuir').style.display = admin ? '' : 'none';
   document.getElementById('rf-btn-lote').style.display = admin ? '' : 'none';
   document.getElementById('rf-btn-aumentar').style.display = admin ? '' : 'none';
@@ -11500,6 +11503,23 @@ async function rifaCriarNova() {
   } catch (e) { alert('Não consegui criar a rifa — tenta de novo.'); }
 }
 window.rifaCriarNova = rifaCriarNova;
+
+// ARQUIVAR SEM CRIAR NOVA — encerra a rifa atual (mesmo destino de quando
+// uma rifa nova é criada: vira "encerrada" e some da tela principal) sem
+// abrir nenhuma no lugar. Todos os dados (números, compradores, vencedores)
+// continuam guardados pra sempre no histórico — só deixa de estar ativa.
+async function rifaEncerrarSemNova() {
+  if (!rifaEhAdmin() || !rifaAtual) return;
+  if (!confirm(`Arquivar "${rifaAtual.titulo}"? Ela sai da tela principal, mas nada é apagado — continua acessível no histórico. Você pode criar uma rifa nova quando quiser depois.`)) return;
+  try {
+    const res = await fetch(RIFA_API, { method: 'PUT', headers: RIFA_ADMIN_HEADERS, body: JSON.stringify({ acao: 'encerrar' }) });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Não consegui arquivar a rifa.'); return; }
+    rifaAtual = null;
+    rifaLoad();
+  } catch (e) { alert('Não consegui arquivar a rifa — tenta de novo.'); }
+}
+window.rifaEncerrarSemNova = rifaEncerrarSemNova;
 
 async function rifaSalvarEdicao() {
   if (!rifaEhAdmin()) return;
