@@ -14,6 +14,7 @@ main{max-width:640px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 1
 h1{font-size:32px;line-height:1.1;margin:0 0 6px}p{margin:0}
 #aviso{background:#ffd200;color:#1b1b1b;padding:12px 14px;border-radius:10px;margin-top:12px}
 #mapa{height:46vh;min-height:260px;border-radius:12px;margin:16px 0;color:#1b1b1b;z-index:0}
+#bm{display:flex;gap:8px;margin-bottom:10px}button{flex:1;min-height:48px;font:600 17px -apple-system,system-ui,sans-serif;border:2px solid #fff;border-radius:12px;background:transparent;color:#fff}#leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px;margin-bottom:16px}#n15{font-size:15px}.leaflet-tooltip{font-weight:700;font-size:14px}.leaflet-popup-content{font-size:16px}
 a.b{display:block;text-align:center;background:#ffd200;color:#1b1b1b;font-weight:700;text-decoration:none;border-radius:12px;padding:16px}
 h2{font-size:22px;margin:26px 0 4px}ul{list-style:none;margin:0;padding:0}
 li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ffffff55}.foi{opacity:.8}
@@ -26,16 +27,17 @@ small{display:block;margin-top:20px;font-size:15px}
 <main>
   <h1 id="tit">Carregando...</h1><p id="sub"></p><p id="aviso" role="status" hidden></p>
   <div id="corpo" hidden>
-    <div id="mapa"></div>
+    <div id="mapa"></div><div id="bm"><button id="tudo">Ver viagem toda</button><button id="seg">Seguir</button></div><div id="leg"></div>
     <a class="b" id="gm" target="_blank" rel="noopener">Abrir no Google Maps</a>
-    <h2 id="tl">Previsão de chegada</h2><ul id="lista"></ul>
+    <h2 id="tl">Previsão de chegada</h2><ul id="lista"></ul><p id="n15">Conta 15 min em cada parada prevista</p><h2 id="tp">Paradas e reduções</h2><ul id="lp"></ul>
   </div>
   <small>Esta página se atualiza sozinha. A posição pode demorar uns 2 minutos para mudar.</small>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="/viagem-mapa.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),v=location.hash.slice(1);let D=null,falha='',mapa=null,ponto=null,ultP='';
+const $=i=>document.getElementById(i),v=location.hash.slice(1);let D=null,falha='',mapa=null,ultP=null;
 const hora=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const mins=ms=>{const m=Math.max(0,Math.round(ms/60000));return m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'min':m+' min'};
 async function busca(){
@@ -66,11 +68,16 @@ function desenha(){
   if(viva)for(const k of D.et)li(k.n,k.h?hora(k.h):'',''); 
   for(const k of D.ok)li(k.n,'passou '+hora(k.h),'foi');
   $('tl').hidden=!ul.children.length;$('tl').textContent=viva&&D.et.length?'Previsão de chegada':'Por onde passou';
-  if(window.L){
-    if(!mapa){mapa=L.map('mapa').setView(D.p,13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© colaboradores do OpenStreetMap'}).addTo(mapa);ponto=L.circleMarker(D.p,{radius:12,color:'#fff',weight:4,fillColor:'#d0021b',fillOpacity:1}).addTo(mapa)}
-    if(ultP!==D.p.join()){ultP=D.p.join();ponto.setLatLng(D.p);mapa.panTo(D.p)}
-  }else $('mapa').hidden=true;
+  $('n15').hidden=!viva||D.et.length<2;
+  const lp=$('lp');lp.textContent='';
+  const pl=[...(D.pr||[]).map(k=>({...k,g:1})),...(D.ln||[])].sort((a,b)=>b.i-a.i);$('tp').hidden=!pl.length;
+  for(const k of pl.slice(0,20)){const l=document.createElement('li'),x=document.createElement('span'),y=document.createElement('b');x.textContent=k.g?'Parada, '+hora(k.i)+' às '+hora(k.f):'Redução, '+hora(k.i);y.textContent=duracao(k.f-k.i);l.append(x,y);lp.append(l)}
+  if(window.L&&window.criaMapa){
+    if(!mapa){mapa=criaMapa($('mapa'),false);legendaMapa($('leg'))}
+    if(ultP!==D){ultP=D;mapa.mostra(D)}
+  }else for(const i of['mapa','bm','leg'])$(i).hidden=true;
 }
+$('tudo').onclick=()=>mapa&&mapa.tudo();$('seg').onclick=()=>mapa&&mapa.segue();
 busca();setInterval(()=>{if(!document.hidden)busca()},30000);setInterval(()=>{if(D)desenha()},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)busca()});addEventListener('hashchange',()=>location.reload());
 }

@@ -20,7 +20,10 @@ async function ehDona(req) {
 }
 const num = (x, a, b) => typeof x === 'number' && isFinite(x) && x >= a && x <= b ? x : null;
 const txt = x => String(x ?? '').slice(0, 80);
-const lista = l => (Array.isArray(l) ? l : []).slice(0, 12).map(k => ({ n: txt(k?.n), h: num(k?.h, 0, 1e14) }));
+const ponto = p => Array.isArray(p) && num(p[0], -90, 90) !== null && num(p[1], -180, 180) !== null ? [p[0], p[1]] : null;
+const lista = l => (Array.isArray(l) ? l : []).slice(0, 12).map(k => ({ n: txt(k?.n), h: num(k?.h, 0, 1e14), p: ponto(k?.p) }));
+const linha = (l, max) => (Array.isArray(l) ? l : []).slice(0, max).filter(ponto);
+const trechos = l => (Array.isArray(l) ? l : []).slice(0, 80).map(k => ({ p: ponto(k?.p), i: num(k?.i, 0, 1e14), f: num(k?.f, 0, 1e14) })).filter(k => k.p && k.i && k.f);
 
 export async function onRequestGet({ request, env }) {
   const c = codigo(request);
@@ -33,13 +36,14 @@ export async function onRequestPost({ request, env }) {
   const c = codigo(request);
   if (!c) return resp({ erro: 'link' }, 400);
   const cru = await request.text();
-  if (cru.length > 6000) return resp({ erro: 'tamanho' }, 413);
+  if (cru.length > 90000) return resp({ erro: 'tamanho' }, 413);
   let b; try { b = JSON.parse(cru); } catch (e) { return resp({ erro: 'json' }, 400); }
   const lat = num(b?.p?.[0], -90, 90), lon = num(b?.p?.[1], -180, 180);
   if (lat === null || lon === null) return resp({ erro: 'posicao' }, 400);
   const st = ['on', 'pausa', 'fim', 'chegou'].includes(b.st) ? b.st : 'on';
   const d = { t: num(b.t, 0, 1e14), p: [lat, lon], v: num(b.v, 0, 400) || 0, st, par: num(b.par, 0, 1e14) || 0,
-    et: lista(b.et), ok: lista(b.ok), dest: txt(b.dest), cheg: num(b.cheg, 0, 1e14) || 0 };
+    et: lista(b.et), ok: lista(b.ok), dest: txt(b.dest), cheg: num(b.cheg, 0, 1e14) || 0,
+    tr: linha(b.tr, 1500).map(q => [q[0], q[1], num(q[2], -1, 400) || 0]), rs: linha(b.rs, 400).map(ponto), pr: trechos(b.pr), ln: trechos(b.ln) };
   await env.MENU_DATA.put(c, JSON.stringify(d), { expirationTtl: st === 'fim' ? 3600 : 6 * 3600 });
   return resp({ ok: true });
 }
