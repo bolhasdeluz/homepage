@@ -6571,6 +6571,31 @@ async function abrirComHandoff(url, target) {
 // ajustar quem vê cada item continua sendo feito por lá, sem sistema novo.
 const PF_IDS_BOTOES_FIXOS = new Set(['inicio', 'historia', 'calendario', 'sessoes', 'tesouraria']);
 
+// esconde os atalhos de Rifa/Camiseta (lista do perfil e grade de
+// ferramentas) quando não tem nenhuma venda ativa no momento — em vez de
+// deixar clicar e cair numa página vazia. Começa como "true" (mostra) até a
+// primeira checagem responder, pra não esconder por engano se a rede falhar.
+let _pfRifaAtiva = true;
+let _pfCamisetaAtiva = true;
+let _pfUltimoRenderNav = null; // {containerId, grupoUsuario, ehAdmin} — pra re-render depois da checagem
+let _pfChecandoStatus = false; // evita checagens concorrentes (renderCards/renderPerfilNav se chamam em cascata)
+async function pfAtualizarStatusCondicionais() {
+  if (_pfChecandoStatus) return;
+  _pfChecandoStatus = true;
+  const rifaAntes = _pfRifaAtiva, camAntes = _pfCamisetaAtiva;
+  try {
+    const [rRifa, rCam] = await Promise.all([fetch(RIFA_API), fetch(CAMISETA_API)]);
+    const dadosRifa = rRifa.ok ? await rRifa.json().catch(() => null) : null;
+    const dadosCam = rCam.ok ? await rCam.json().catch(() => null) : null;
+    _pfRifaAtiva = !!dadosRifa;
+    _pfCamisetaAtiva = !!dadosCam;
+  } catch (e) { _pfChecandoStatus = false; return; } // erro de rede — mantém como estava, não esconde por engano
+  _pfChecandoStatus = false;
+  if (_pfRifaAtiva === rifaAntes && _pfCamisetaAtiva === camAntes) return; // nada mudou, sem re-render
+  if (_pfUltimoRenderNav) renderPerfilNav(_pfUltimoRenderNav.containerId, _pfUltimoRenderNav.grupoUsuario, _pfUltimoRenderNav.ehAdmin);
+  renderCards();
+}
+
 function pfOnclickParaItem(item) {
   if (item.id === 'apoie') return `showPage('apoie')`;
   if (item.type === 'internal') return `showPage('${item.page}')`;
@@ -6629,6 +6654,8 @@ function pfListaSecundaria(grupoUsuario, ehAdmin) {
     const itens = sec.items.filter(item => {
       if (item.showMenu === false) return false;
       if (PF_IDS_BOTOES_FIXOS.has(item.id)) return false;
+      if (item.page === 'rifa' && !_pfRifaAtiva) return false;
+      if (item.page === 'camiseta' && !_pfCamisetaAtiva) return false;
       return nivelVisivel(nivelMinimoDeItemLegado(item), grupoUsuario);
     });
     if (itens.length) grupos.push({ label: sec.label, cor: sec.cor || '', itens });
@@ -6639,6 +6666,8 @@ function pfListaSecundaria(grupoUsuario, ehAdmin) {
 function renderPerfilNav(containerId, grupoUsuario, ehAdmin) {
   const alvo = document.getElementById(containerId);
   if (!alvo) return;
+  _pfUltimoRenderNav = { containerId, grupoUsuario, ehAdmin };
+  pfAtualizarStatusCondicionais();
 
   const botoes = pfBotoesFixos(grupoUsuario, ehAdmin);
   // quem é admin de verdade enxerga os itens "só admin" da lista secundária
@@ -6688,6 +6717,7 @@ function widgetTile(item, onclickAttr, descFallback) {
 function renderCards() {
   const grid = document.getElementById('widgets-grid-dynamic');
   if (!grid || !menuData) return;
+  pfAtualizarStatusCondicionais();
   let html = '';
 
   // em modo simulação, nunca mostra card admin
@@ -6742,6 +6772,8 @@ function renderCards() {
         html += widgetTile(item, `onclick="showPage('apoie');return false"`, 'Como nos ajudar');
         return;
       }
+      if (item.page === 'rifa' && !_pfRifaAtiva) return;
+      if (item.page === 'camiseta' && !_pfCamisetaAtiva) return;
       let onclick = '';
       if (item.type === 'internal') onclick = `onclick="showPage('${item.page}');return false"`;
       else if (item.type === 'members') {
