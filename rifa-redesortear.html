@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resortear prêmio — Bolhas de Luz</title>
+<style>
+body{font-family:'DM Sans',system-ui,sans-serif;background:#fdf8f3;color:#2e1a0e;margin:0;padding:20px;max-width:720px;margin:0 auto}
+h1{font-family:'Playfair Display',serif;font-size:1.3rem;margin:0 0 4px}
+p.sub{color:#8a7a6e;margin:0 0 20px;font-size:.9rem}
+.rifa{background:#fff;border:1px solid #e8dfd3;border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.rifa h2{font-size:1rem;margin:0 0 2px}
+.rifa .status{font-size:.75rem;color:#8a7a6e;margin-bottom:10px}
+.venc{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #f0e8dd}
+.venc:first-of-type{border-top:none}
+.venc .info{font-size:.88rem}
+.venc .info b{display:block}
+.venc .info small{color:#8a7a6e}
+button{background:#c4396b;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:.82rem;font-weight:600;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.5;cursor:default}
+#status{color:#8a7a6e;font-size:.9rem;margin:20px 0}
+#resultado{background:#eafaf0;border:1px solid #bfe8cf;border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:.9rem;display:none}
+</style>
+</head>
+<body>
+<h1>🔁 Resortear um prêmio já sorteado</h1>
+<p class="sub">Pra quando quem ganhou abre mão do prêmio (ex: já tinha ganhado outro) e a rifa precisa sortear de novo só aquele prêmio, entre quem ainda não ganhou nada. Funciona mesmo em rifas já arquivadas.</p>
+<div id="resultado"></div>
+<div id="status">Carregando...</div>
+<div id="lista"></div>
+
+<script>
+const API = '/api/rifa';
+let senha = sessionStorage.getItem('rifaSorteioSenha') || '';
+
+function fmtData(ts) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleString('pt-BR');
+}
+
+async function carregar() {
+  const statusEl = document.getElementById('status');
+  const listaEl = document.getElementById('lista');
+  if (!senha) {
+    senha = (prompt('Senha de admin:') || '').trim();
+    if (!senha) { statusEl.textContent = 'Precisa da senha de admin pra continuar.'; return; }
+    sessionStorage.setItem('rifaSorteioSenha', senha);
+  }
+  statusEl.textContent = 'Carregando...';
+  try {
+    const res = await fetch(API + '?historico=1', { headers: { 'X-Admin-Password': senha } });
+    if (res.status === 401 || res.status === 403) {
+      sessionStorage.removeItem('rifaSorteioSenha'); senha = '';
+      statusEl.textContent = 'Senha incorreta. Recarregue a página pra tentar de novo.';
+      return;
+    }
+    const rifas = await res.json();
+    if (!Array.isArray(rifas) || !rifas.length) { statusEl.textContent = 'Nenhuma rifa encontrada.'; return; }
+    statusEl.textContent = '';
+    const comVencedores = rifas.filter(r => Array.isArray(r.vencedores) && r.vencedores.length)
+      .sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
+    if (!comVencedores.length) { statusEl.textContent = 'Nenhuma rifa com prêmios sorteados ainda.'; return; }
+    listaEl.innerHTML = comVencedores.map(r => `
+      <div class="rifa">
+        <h2>${esc(r.titulo || 'Sem título')}</h2>
+        <div class="status">${r.status === 'ativa' ? '🟢 ativa' : '📦 arquivada'}</div>
+        ${r.vencedores.map(v => `
+          <div class="venc">
+            <div class="info">
+              <b>${esc(v.nome || '—')} — nº ${esc(v.numero)}${v.redesorteio ? ' <small>(já é resorteio)</small>' : ''}</b>
+              <small>${esc(v.premio || '')} · sorteado em ${fmtData(v.sorteadoEm)}</small>
+            </div>
+            <button onclick="resortear('${r.id}','${v.numero}','${escAttr(v.nome)}','${escAttr(v.premio)}',this)">🔁 Sortear de novo</button>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+  } catch (e) {
+    statusEl.textContent = 'Não consegui carregar — tenta recarregar a página.';
+  }
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escAttr(s) { return esc(s).replace(/'/g, '&#39;'); }
+
+async function resortear(rifaId, numero, nomeAntigo, premio, btn) {
+  if (!confirm(`Tirar o prêmio "${premio}" de ${nomeAntigo} (nº ${numero}) e sortear de novo entre quem ainda não ganhou nada? Essa ação não pode ser desfeita.`)) return;
+  btn.disabled = true; btn.textContent = 'Sorteando...';
+  try {
+    const res = await fetch(API, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': senha },
+      body: JSON.stringify({ acao: 'redesortear-vencedor', rifaId, numero }),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Não consegui resortear.'); btn.disabled = false; btn.textContent = '🔁 Sortear de novo'; return; }
+    const r = document.getElementById('resultado');
+    r.style.display = 'block';
+    r.innerHTML = `✓ Novo sorteio do prêmio "<b>${esc(data.novoVencedor.premio)}</b>": <b>${esc(data.novoVencedor.nome)}</b> (nº ${esc(data.novoVencedor.numero)}) — no lugar de ${esc(nomeAntigo)} (nº ${esc(numero)}).`;
+    carregar();
+  } catch (e) {
+    alert('Não consegui resortear — tenta de novo.');
+    btn.disabled = false; btn.textContent = '🔁 Sortear de novo';
+  }
+}
+
+carregar();
+</script>
+</body>
+</html>
