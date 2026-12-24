@@ -24416,6 +24416,7 @@ G | 79 | 57">${p ? calEsc(ctAdminTabelaMedidasParaTexto(p.tabelaMedidas)) : ''}<
       <p id="ct-admin-erro" style="color:#b84040;font-size:.82rem;margin-bottom:10px;display:none"></p>
       <button class="rm-btn-mes" style="width:100%" onclick="ctAdminSalvar()">💾 Salvar produto</button>
       ${p ? `<button class="rm-btn-mes" style="width:100%;margin-top:8px;background:none;border:1px solid var(--rosa-border);color:var(--rosa)" onclick="ctAdminEncerrarECriarNovo()">✨ Encerrar este e cadastrar outro do zero</button>` : ''}
+      ${p ? `<button class="rm-btn-mes" style="width:100%;margin-top:8px;background:none;border:1px solid var(--border);color:var(--text-dim)" onclick="ctAdminEncerrarSemNovo()">📦 Arquivar (sem cadastrar outro)</button>` : ''}
     </div>
 
     ${p ? `
@@ -24761,6 +24762,24 @@ function ctAdminEncerrarECriarNovo() {
   ctAdminRender();
 }
 window.ctAdminEncerrarECriarNovo = ctAdminEncerrarECriarNovo;
+
+// ARQUIVAR SEM CADASTRAR OUTRO — encerra o produto ativo (mesmo destino de
+// quando um produto novo é cadastrado: vira "encerrada") sem abrir nenhum
+// no lugar. Pedidos e pagamentos continuam guardados pra sempre no
+// histórico — só deixa de estar ativo até cadastrar um produto novo quando
+// quiser.
+async function ctAdminEncerrarSemNovo() {
+  if (!ctAdminProduto) return;
+  if (!confirm(`Arquivar "${ctAdminProduto.titulo}"? Ela sai da venda, mas nada é apagado — continua acessível no histórico. Você pode cadastrar um produto novo quando quiser depois.`)) return;
+  try {
+    const res = await fetch('/api/camiseta', { method: 'PUT', headers: RIFA_ADMIN_HEADERS, body: JSON.stringify({ acao: 'encerrar' }) });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Não consegui arquivar o produto.'); return; }
+    ctAdminProduto = null;
+    ctAdminRender();
+  } catch (e) { alert('Não consegui arquivar o produto — tenta de novo.'); }
+}
+window.ctAdminEncerrarSemNovo = ctAdminEncerrarSemNovo;
 
 // confirma o valor de verdade recebido — lê o <input> do próprio card (o
 // valor já vem pré-preenchido com o que falta pagar, então um clique sem

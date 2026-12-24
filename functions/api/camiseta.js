@@ -416,6 +416,18 @@ export async function onRequest(context) {
       const produto = await buscarAtiva(KV);
       if (!produto && acao !== 'editar-produto') return json({ error: 'Nenhum produto ativo no momento.' }, 404);
 
+      // ENCERRAR SEM CADASTRAR OUTRO — arquiva o produto ativo (mesmo
+      // destino de quando um produto novo é cadastrado: status vira
+      // "encerrada") mas sem abrir nenhum no lugar. Nada dos dados
+      // (pedidos, pagamentos) é apagado, só deixa de ser o ativo
+      if (acao === 'encerrar') {
+        if (!isAdmin) return json({ error: 'Não autorizado' }, 403);
+        produto.status = 'encerrada';
+        produto.encerradaEm = Date.now();
+        await KV.put(produto.id, JSON.stringify(produto));
+        return json({ encerrada: true });
+      }
+
       // CRIAR PEDIDO — pública, chamada pela página de compra (dentro do
       // site, pessoa logada). Carrinho com quantidade por cor+tamanho, sem
       // reservar nada (não tem estoque aqui). A pessoa escolhe QUANTO vai
