@@ -70,7 +70,10 @@ async function carregar() {
               <b>${esc(v.nome || '—')} — nº ${esc(v.numero)}${v.redesorteio ? ' <small>(já é resorteio)</small>' : ''}</b>
               <small>${esc(v.premio || '')} · sorteado em ${fmtData(v.sorteadoEm)}</small>
             </div>
-            <button onclick="resortear('${r.id}','${v.numero}','${escAttr(v.nome)}','${escAttr(v.premio)}',this)">🔁 Sortear de novo</button>
+            <div style="display:flex;gap:8px">
+              <a href="rifa-sorteio-tela.html?repetir=1&numero=${encodeURIComponent(v.numero)}&nome=${encodeURIComponent(v.nome||'')}&premio=${encodeURIComponent(v.premio||'')}" target="_blank"><button style="background:#2e7d4f">🎬 Gravar</button></a>
+              <button onclick="resortear('${r.id}','${v.numero}','${escAttr(v.nome)}','${escAttr(v.premio)}',this)">🔁 Sortear de novo</button>
+            </div>
           </div>
         `).join('')}
       </div>
@@ -96,7 +99,11 @@ async function resortear(rifaId, numero, nomeAntigo, premio, btn) {
     if (!res.ok) { alert(data.error || 'Não consegui resortear.'); btn.disabled = false; btn.textContent = '🔁 Sortear de novo'; return; }
     const r = document.getElementById('resultado');
     r.style.display = 'block';
-    r.innerHTML = `✓ Novo sorteio do prêmio "<b>${esc(data.novoVencedor.premio)}</b>": <b>${esc(data.novoVencedor.nome)}</b> (nº ${esc(data.novoVencedor.numero)}) — no lugar de ${esc(nomeAntigo)} (nº ${esc(numero)}).`;
+    const linkReplay = 'rifa-sorteio-tela.html?repetir=1'
+      + '&numero=' + encodeURIComponent(data.novoVencedor.numero)
+      + '&nome=' + encodeURIComponent(data.novoVencedor.nome)
+      + '&premio=' + encodeURIComponent(data.novoVencedor.premio);
+    r.innerHTML = `✓ Novo sorteio do prêmio "<b>${esc(data.novoVencedor.premio)}</b>": <b>${esc(data.novoVencedor.nome)}</b> (nº ${esc(data.novoVencedor.numero)}) — no lugar de ${esc(nomeAntigo)} (nº ${esc(numero)}).<br><br><a href="${linkReplay}" target="_blank">🎬 Abrir tela de sorteio pra gravar essa animação</a>`;
     carregar();
   } catch (e) {
     alert('Não consegui resortear — tenta de novo.');
