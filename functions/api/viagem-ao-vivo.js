@@ -18,6 +18,12 @@ async function ehDona(req) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') === HASH_DONO;
 }
+// Caminho rápido: guarda a última posição no cache do Cloudflare a cada envio
+// (uns 15 s) e só grava no KV uma vez por minuto, pra não gastar a cota do site.
+// Se quem olha cair em outro data center, vale o KV, que demora até uns 2 min.
+const chaveCache = c => new Request('https://viagem-ao-vivo.interno/' + c.split(':')[1]);
+const cache = () => globalThis.caches?.default;
+
 const num = (x, a, b) => typeof x === 'number' && isFinite(x) && x >= a && x <= b ? x : null;
 const txt = x => String(x ?? '').slice(0, 80);
 const ponto = p => Array.isArray(p) && num(p[0], -90, 90) !== null && num(p[1], -180, 180) !== null ? [p[0], p[1]] : null;
@@ -28,7 +34,12 @@ const trechos = l => (Array.isArray(l) ? l : []).slice(0, 80).map(k => ({ p: pon
 export async function onRequestGet({ request, env }) {
   const c = codigo(request);
   if (!c) return resp({ erro: 'link' }, 400);
-  const d = await env.MENU_DATA.get(c, { type: 'json' });
+  let d = null;
+  try { const r = await cache()?.match(chaveCache(c)); if (r) d = await r.json(); } catch (e) {}
+  if (!d || Date.now() - d.rx > 45000) {
+    const k = await env.MENU_DATA.get(c, { type: 'json' });
+    if (k && (!d || (k.rx || 0) > d.rx)) d = k;
+  }
   return d ? resp(d) : resp({ erro: 'nada' }, 404);
 }
 export async function onRequestPost({ request, env }) {
@@ -41,16 +52,21 @@ export async function onRequestPost({ request, env }) {
   const lat = num(b?.p?.[0], -90, 90), lon = num(b?.p?.[1], -180, 180);
   if (lat === null || lon === null) return resp({ erro: 'posicao' }, 400);
   const st = ['on', 'pausa', 'fim', 'chegou'].includes(b.st) ? b.st : 'on';
-  const d = { t: num(b.t, 0, 1e14), p: [lat, lon], v: num(b.v, 0, 400) || 0, st, par: num(b.par, 0, 1e14) || 0,
+  const d = { rx: Date.now(), vs: num(b.vs, 0, 1e14) || 0, t: num(b.t, 0, 1e14), p: [lat, lon], v: num(b.v, 0, 400) || 0, st, par: num(b.par, 0, 1e14) || 0,
     et: lista(b.et), ok: lista(b.ok), dest: txt(b.dest), cheg: num(b.cheg, 0, 1e14) || 0,
     tr: linha(b.tr, 1500).map(q => [q[0], q[1], num(q[2], -1, 400) || 0]), rs: linha(b.rs, 400).map(ponto), pr: trechos(b.pr), ln: trechos(b.ln) };
-  await env.MENU_DATA.put(c, JSON.stringify(d), { expirationTtl: st === 'fim' ? 3600 : 6 * 3600 });
-  return resp({ ok: true });
+  let rapido = false;
+  try {
+    if (cache()) { await cache().put(chaveCache(c), new Response(JSON.stringify(d), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=90' } })); rapido = true; }
+  } catch (e) {}
+  if (b.kv || !rapido) await env.MENU_DATA.put(c, JSON.stringify(d), { expirationTtl: st === 'fim' ? 3600 : 6 * 3600 });
+  return resp({ ok: true, rapido });
 }
 export async function onRequestDelete({ request, env }) {
   if (!(await ehDona(request))) return resp({ erro: 'chave' }, 403);
   const c = codigo(request);
   if (!c) return resp({ erro: 'link' }, 400);
   await env.MENU_DATA.delete(c);
+  try { await cache()?.delete(chaveCache(c)); } catch (e) {}
   return resp({ ok: true });
 }

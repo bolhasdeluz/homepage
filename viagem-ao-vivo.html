@@ -12,6 +12,7 @@
 body{margin:0;background:#00583a;color:#fff;font:18px/1.45 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:640px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
 h1{font-size:32px;line-height:1.1;margin:0 0 6px}p{margin:0}
+#meu{background:#fff;color:#1b1b1b;padding:12px 14px;border-radius:10px;margin-bottom:14px}#meu a{color:#0057d9;font-weight:700}
 #aviso{background:#ffd200;color:#1b1b1b;padding:12px 14px;border-radius:10px;margin-top:12px}
 #mapa{height:46vh;min-height:260px;border-radius:12px;margin:16px 0;color:#1b1b1b;z-index:0}
 #bm{display:flex;gap:8px;margin-bottom:10px}button{flex:1;min-height:48px;font:600 17px -apple-system,system-ui,sans-serif;border:2px solid #fff;border-radius:12px;background:transparent;color:#fff}#leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px;margin-bottom:16px}#n15{font-size:15px}.leaflet-tooltip{font-weight:700;font-size:14px}.leaflet-popup-content{font-size:16px}
@@ -25,13 +26,14 @@ small{display:block;margin-top:20px;font-size:15px}
 </head>
 <body>
 <main>
+  <p id="meu" hidden>Este é o celular que envia a posição. Com esta página aberta aqui, o envio pausa. <a href="/viagem">Voltar para a minha viagem</a></p>
   <h1 id="tit">Carregando...</h1><p id="sub"></p><p id="aviso" role="status" hidden></p>
   <div id="corpo" hidden>
     <div id="mapa"></div><div id="bm"><button id="tudo">Ver viagem toda</button><button id="seg">Seguir</button></div><div id="leg"></div>
     <a class="b" id="gm" target="_blank" rel="noopener">Abrir no Google Maps</a>
     <h2 id="tl">Previsão de chegada</h2><ul id="lista"></ul><p id="n15">Conta 15 min em cada parada prevista</p><h2 id="tp">Paradas e reduções</h2><ul id="lp"></ul>
   </div>
-  <small>Esta página se atualiza sozinha. A posição pode demorar uns 2 minutos para mudar.</small>
+  <small>Esta página se atualiza sozinha. A posição costuma mudar em menos de 1 minuto, mas pode levar até 2.</small>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script src="/viagem-mapa.js"></script>
@@ -56,9 +58,9 @@ function desenha(){
     $('tit').textContent=falha==='rede'?'Sem conexão':'Nenhuma localização agora';
     av.hidden=false;av.textContent=falha==='rede'?'Não consegui buscar a posição. Vou tentar de novo sozinha.':'A viagem ainda não começou a ser enviada, ou o compartilhamento já terminou.';return;
   }
-  $('corpo').hidden=false;const idade=Date.now()-D.t,velho=D.st==='on'&&idade>300000;
-  $('tit').textContent=D.st==='chegou'?'Chegou às '+hora(D.cheg):D.st==='fim'?'Viagem encerrada':D.st==='pausa'?'Registro pausado':D.par?'Parada desde '+hora(D.par):'Na estrada, a '+Math.round(D.v)+' km/h';
-  $('sub').textContent='Última posição às '+hora(D.t)+(idade>90000?', há '+mins(idade):'');
+  $('corpo').hidden=false;const visto=Math.max(D.t,D.vs||0),idade=Date.now()-visto,velho=D.st==='on'&&idade>150000;
+  $('tit').textContent=D.st==='chegou'?'Chegou às '+hora(D.cheg):D.st==='fim'?'Viagem encerrada':D.st==='pausa'?'Registro pausado':velho?'Sem atualização desde '+hora(visto):D.par?'Parada desde '+hora(D.par):'Na estrada, a '+Math.round(D.v)+' km/h';
+  $('sub').textContent=velho?(D.par?'Estava parada':'Estava a '+Math.round(D.v)+' km/h'):idade<60000?'Atualizado há '+Math.max(0,Math.round(idade/1000))+' s':'Atualizado há '+mins(idade);
   av.hidden=!velho&&falha!=='rede';
   av.textContent=falha==='rede'?'Esta página está sem conexão agora.':'Sem posição nova há '+mins(idade)+'. É normal: acontece quando a tela do celular bloqueia, ela abre outro app ou a estrada fica sem internet.';
   $('gm').href='https://www.google.com/maps/search/?api=1&query='+D.p.join(',');
@@ -78,7 +80,8 @@ function desenha(){
   }else for(const i of['mapa','bm','leg'])$(i).hidden=true;
 }
 $('tudo').onclick=()=>mapa&&mapa.tudo();$('seg').onclick=()=>mapa&&mapa.segue();
-busca();setInterval(()=>{if(!document.hidden)busca()},30000);setInterval(()=>{if(D)desenha()},10000);
+busca();setInterval(()=>{if(!document.hidden)busca()},10000);setInterval(()=>{if(D)desenha()},5000);
+try{if(localStorage.getItem('viagem-dono'))$('meu').hidden=false}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)busca()});addEventListener('hashchange',()=>location.reload());
 }
 </script>

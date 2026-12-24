@@ -256,21 +256,21 @@ function mostraMapa(){
 $('mseg').onclick=()=>mapa&&mapa.segue();$('mtudo').onclick=()=>mapa&&mapa.tudo();
 
 // ---- localizacao ao vivo para quem tem o link ----
-let dono='',enviando=false,ultEnv=0,shmsg='';
+let dono='',enviando=0,ultEnv=0,ultKV=0,cadaEnv=15000,shmsg='';
 try{const k=new URLSearchParams(location.hash.slice(1)).get('dono');if(k)localStorage.setItem('viagem-dono',k);dono=localStorage.getItem('viagem-dono')||k||''}catch(e){}
 if(/[#&]dono=/.test(location.hash))history.replaceState(null,'',location.pathname+location.hash.replace(/([#&])dono=[^&]*&?/,'$1').replace(/[#&]$/,'')); // a chave nao fica no endereco
-const api=(m,v,b)=>fetch('/api/viagem-ao-vivo',{method:m,headers:{'X-Viagem':v,'X-Viagem-Dono':dono,'Content-Type':'application/json'},body:b});
+const api=(m,v,b)=>fetch('/api/viagem-ao-vivo',{method:m,headers:{'X-Viagem':v,'X-Viagem-Dono':dono,'Content-Type':'application/json'},body:b,signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
 async function envia(ja){
-  if(!S.share||enviando||!ja&&(S.st!=='on'||Date.now()-ultEnv<60000))return;
+  if(!S.share||!ja&&(enviando||S.st!=='on'||Date.now()-ultEnv<cadaEnv))return;
   const u=S.last||S.ult;if(!u)return;
-  enviando=true;ultEnv=Date.now();const v=S.share;
+  const vez=ultEnv=Date.now(),v=S.share,kv=ja||vez-ultKV>=60000;enviando=vez;
   try{
-    const q=await api('POST',v,JSON.stringify({t:u.t,p:u.p,v:vel*3.6,st:S.st==='on'?(S.cheg?'chegou':'on'):S.st,par:S.stop?S.stop.t:0,cheg:S.cheg,dest:S.dest?S.dest.nome:'',...dadosMapa(),p:u.p}));
+    const q=await api('POST',v,JSON.stringify({kv,t:u.t,vs:S.st==='on'&&(S.stop||Date.now()-u.t<20000)&&!document.hidden?Date.now():u.t,v:S.stop?0:vel*3.6,st:S.st==='on'?(S.cheg?'chegou':'on'):S.st,par:S.stop?S.stop.t:0,cheg:S.cheg,dest:S.dest?S.dest.nome:'',...dadosMapa(),p:u.p}));
     if(q.status===403){shmsg='Este navegador não tem a chave para compartilhar. Abra o link da viagem que tem a chave.';S.share=null}
-    else if(!q.ok)throw 0;else if(shmsg.startsWith('Sem internet'))shmsg='';
+    else if(!q.ok)throw 0;else{if(kv)ultKV=vez;const o=await q.json();cadaEnv=o.rapido?15000:60000;if(shmsg.startsWith('Sem internet'))shmsg=''}
   }catch(e){if(S.share)shmsg='Sem internet para enviar a posição. Tento de novo em instantes.'}
   if(S.share!==v&&v)api('DELETE',v).catch(()=>{}); // parou de compartilhar no meio do envio
-  enviando=false;desenha();
+  if(enviando===vez)enviando=0;desenha();
 }
 $('cmp').onclick=async()=>{
   if(!dono){shmsg='Este navegador não tem a chave para compartilhar. Abra o link da viagem que tem a chave.';return desenha()}
@@ -383,7 +383,7 @@ function desenha(){
   $('max').textContent=kmh(S.max)+' km/h';
   $('semreg').hidden=S.sem<1000;
   $('semreg').textContent='Sem registro por '+dur(S.sem)+' (tela bloqueada ou sem sinal). Nesse trecho a distância é em linha reta.';
-  $('cmp').textContent=S.share?'Ao vivo: mandar o link':'Compartilhar minha localização';$('cmpfim').hidden=!S.share;$('shmsg').textContent=shmsg||(S.share&&!S.last&&!S.ult?'Quem abrir o link vê sua posição depois que você tocar em Iniciar.':'');
+  $('cmp').textContent=S.share?'Ao vivo: mandar o link':'Compartilhar minha localização';$('cmpfim').hidden=!S.share;$('shmsg').textContent=shmsg||(S.share&&!S.last&&!S.ult?'Quem abrir o link vê sua posição depois que você tocar em Iniciar.':S.share&&S.st==='on'?'Para continuar enviando, deixe esta aba aberta na tela.':'');
   const pm=on&&!S.cheg?proxima():null;$('guia').hidden=!pm;
   if(pm){const f=fora>=4;$('gd').textContent=f?'Fora da rota':longe(pm.q-S.rota.q);$('gt').textContent=f?'Recalculando o caminho...':pm.t;$('voz').textContent=voz?'Voz ligada, tocar para desligar':'Voz desligada, tocar para ligar'}
   const D=S.dest,R=S.rota;$('temdest').hidden=!D;$('fd').hidden=!!D||S.st==='fim';$('cheg').hidden=!D&&S.st==='fim';$('msg').textContent=msg;$('troca').hidden=S.st==='fim';
@@ -450,7 +450,7 @@ async function baixa(nome,tipo,txt){
 $('csv').onclick=()=>baixa('viagem.csv','text/csv','\ufeffHora;Latitude;Longitude;Velocidade km/h\n'+S.pts.map(p=>[new Date(p[0]).toLocaleString('pt-BR').replace(',',''),p[1],p[2],Math.round(p[3]*3.6)].join(';').replace(/\./g,',')).join('\n'));
 $('gpx').onclick=()=>baixa('viagem.gpx','application/gpx+xml','<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Minha viagem" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Minha viagem</name><trkseg>\n'+S.pts.map(p=>'<trkpt lat="'+p[1]+'" lon="'+p[2]+'"><time>'+new Date(p[0]).toISOString()+'</time></trkpt>').join('\n')+'\n</trkseg></trk></gpx>');
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden)salvar();else if(S.st==='on'){liga();listas();graficos()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)salvar();else if(S.st==='on'){enviando=0;ultEnv=0;ultKV=0;liga();listas();graficos()}});
 addEventListener('pagehide',salvar);addEventListener('resize',()=>{graficos();mapa&&mapa.ajusta()});addEventListener('load',graficos);
 if(S.st==='on')liga();
 desenha();listas();graficos();
