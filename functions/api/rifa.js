@@ -563,6 +563,42 @@ export async function onRequest(context) {
         return json({ ok: true, quantidade: pendente.quantidade, ...respostaRifa });
       }
 
+      // RESORTEAR UM PRÊMIO JÁ SORTEADO — pra quando a pessoa que ganhou abre
+      // mão do prêmio depois (ex: já tinha ganhado outro também) e a admin
+      // quer sortear de novo só aquele prêmio específico, entre quem ainda
+      // não ganhou nada. Funciona numa rifa de QUALQUER status (inclusive já
+      // arquivada/encerrada), já que o sorteio pode acontecer bem depois do
+      // encerramento — por isso busca a rifa pelo id, não pela "ativa".
+      if (acao === 'redesortear-vencedor') {
+        if (!isAdmin) return json({ error: 'Não autorizado' }, 403);
+        const rifaId = String(body.rifaId || '');
+        const numeroDevolvido = String(body.numero || '');
+        if (!rifaId || !numeroDevolvido) return json({ error: 'Informe a rifa e o número que está devolvendo o prêmio.' }, 400);
+        const alvo = await KV.get(rifaId, { type: 'json' });
+        if (!alvo) return json({ error: 'Rifa não encontrada.' }, 404);
+        const vencedoresAtuais = Array.isArray(alvo.vencedores) ? alvo.vencedores : [];
+        const indiceAntigo = vencedoresAtuais.findIndex(v => v.numero === numeroDevolvido);
+        if (indiceAntigo < 0) return json({ error: 'Esse número não está entre os sorteados dessa rifa.' }, 404);
+        const vencedorAntigo = vencedoresAtuais[indiceAntigo];
+        const chaveDevolvida = chavePessoa(vencedorAntigo);
+        const semOAntigo = vencedoresAtuais.filter((_, i) => i !== indiceAntigo);
+        const chavesGanhadoras = new Set(semOAntigo.map(chavePessoa));
+        const todosPagos = Object.entries(alvo.numeros || {}).filter(([, v]) => v.status === 'pago');
+        const elegiveis = todosPagos.filter(([numero, v]) =>
+          numero !== numeroDevolvido && !chavesGanhadoras.has(chavePessoa(v)) && chavePessoa(v) !== chaveDevolvida
+        );
+        if (!elegiveis.length) return json({ error: 'Não sobrou ninguém elegível pra sortear esse prêmio de novo.' }, 400);
+        const [numero, dados] = elegiveis[Math.floor(Math.random() * elegiveis.length)];
+        const novoVencedor = {
+          numero, nome: dados.nome || '', email: dados.email || '', telefone: dados.telefone || '',
+          premio: vencedorAntigo.premio, sorteadoEm: Date.now(),
+          redesorteio: true, substituiu: { numero: numeroDevolvido, nome: vencedorAntigo.nome || '' },
+        };
+        alvo.vencedores = [...semOAntigo, novoVencedor];
+        await KV.put(alvo.id, JSON.stringify(alvo));
+        return json({ vencedorAntigo, novoVencedor, rifa: alvo });
+      }
+
       const rifa = await buscarAtiva(KV);
       if (!rifa) return json({ error: 'Não há rifa ativa no momento.' }, 404);
 
