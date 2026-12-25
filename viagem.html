@@ -34,6 +34,8 @@ button.p{background:#ffd200;border-color:#ffd200;color:#1b1b1b}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 nav{position:fixed;inset:auto 0 0;background:#00452d;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 nav div{display:flex;gap:10px;max-width:528px;margin:auto}
+#gastxt{margin:0 0 10px;font-size:22px;font-weight:700}#gasf{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;align-items:end}#gasf label{font-size:14px;line-height:1.25}#gasf input{width:100%;margin-top:4px}
+#hist li{align-items:center}#hist button{flex:none;min-height:44px;font-size:16px}#hist button:disabled{opacity:.6}
 #exp{display:flex;gap:10px;margin-top:24px}
 #cheg{border:2px solid #fff;border-radius:12px;padding:12px 14px;margin:0 0 14px}
 #cheg p{margin:0}#agora{display:none}#falta{font-size:22px;font-weight:700}
@@ -89,6 +91,9 @@ small{display:block;margin-top:14px;font-size:14px}
   <div id="sectr" hidden><h2>Onde você ganhou e perdeu tempo</h2><ol id="trechos"></ol><small>Comparado ao tempo normal da rota, sem trânsito.</small></div>
   <h2>Velocidade ao longo da viagem</h2><canvas id="graf"></canvas>
   <h2>Paradas e reduções</h2><ol id="paradas"></ol>
+  <h2>Gasolina</h2><p id="gastxt"></p>
+  <div id="gasf"><label>Faz por litro (km)<input id="gc" inputmode="decimal" autocomplete="off"></label><label>Preço do litro (R$)<input id="gp" inputmode="decimal" autocomplete="off"></label><label>Km pelo painel, se tiver<input id="gk" inputmode="decimal" autocomplete="off"></label></div>
+  <div id="sechist" hidden><h2>Viagens guardadas</h2><ol id="hist"></ol><small>Para abrir uma viagem guardada, encerre a atual antes.</small></div>
   <div id="exp"><button id="csv">Baixar planilha</button><button id="gpx">Baixar rota (GPX)</button></div>
   <small>As instruções de caminho não consideram trânsito, obras nem bloqueios. A sinalização da estrada vale mais. Deixe esta página aberta e a tela ligada: com a tela bloqueada ou em outro app, o GPS pausa. A viagem fica salva só neste celular. Se você compartilhar a localização, quem tiver o link vê seu trajeto desde o início, as paradas e sua posição até você tocar em Parar. Se você usar o destino, a busca e sua posição vão para serviços de mapa externos (Nominatim, Photon e OSRM). Rotas: OSRM, dados © colaboradores do OpenStreetMap.</small>
 </main>
@@ -99,10 +104,43 @@ small{display:block;margin-top:14px;font-size:14px}
 {
 const $=i=>document.getElementById(i), KEY='viagem-gps-v1';
 // tempos em ms, distancias em metros, velocidade em m/s
-const nova=()=>({st:'novo',ini:0,fim:0,dist:0,mov:0,par:0,sem:0,max:0,pts:[],stops:[],stop:null,last:null,anc:null,dest:null,via:null,passou:false,rota:null,tr:[],movR:0,cheg:0,marcas:[],fic:null,share:null});
+const nova=()=>({st:'novo',ini:0,fim:0,dist:0,mov:0,par:0,sem:0,max:0,pts:[],stops:[],stop:null,last:null,anc:null,dest:null,via:null,passou:false,rota:null,tr:[],movR:0,cheg:0,marcas:[],fic:null,share:null,gas:null,kmp:0});
 let S=nova(), watch=null, lock=null, vel=0, lastSave=0, erro='', conf=false, confT;
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.pts){S=Object.assign(nova(),x);if(S.rota&&!S.rota.man&&!S.cheg)S.rota=null}}catch(e){}
 const salvar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));lastSave=Date.now()}catch(e){erro='Não consegui salvar no celular. Não feche esta página.'}};
+// ---- viagens guardadas: cada uma na sua chave, nunca apagadas pelo app ----
+const HIST='viagem-hist-';
+function guarda(){ // copia a viagem atual e confere se gravou; false = nao pode abrir outra por cima
+  if(!S.ini||!S.pts.length)return true;
+  const k=HIST+S.ini,v=JSON.stringify({...S,st:'fim',fim:S.fim||Date.now(),rota:null,share:null,stop:null,last:null,anc:null,fic:null});
+  try{localStorage.setItem(k,v);return localStorage.getItem(k)===v}catch(e){return false}
+}
+function guardadas(){
+  const l=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(HIST))try{const v=JSON.parse(localStorage.getItem(k));if(v&&v.pts)l.push(v)}catch(e){}}}catch(e){}
+  return l.sort((a,b)=>b.ini-a.ini);
+}
+const SEMESPACO='O celular não deixou guardar esta viagem, então não abri outra por cima. Baixe a planilha e a rota antes.';
+function hist(){
+  const l=guardadas(),ol=$('hist');$('sechist').hidden=!l.length;ol.textContent='';
+  for(const v of l){
+    const li=document.createElement('li'),a=document.createElement('div'),x=document.createElement('span'),b=document.createElement('button'),aqui=v.ini===S.ini;
+    a.textContent=new Date(v.ini).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})+(v.dest?', '+v.dest.nome:'');
+    x.textContent=hora(v.ini)+' às '+hora(v.fim)+', '+(v.dist/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km';a.append(x);
+    b.textContent=aqui?'Aberta':'Abrir';b.disabled=aqui||S.st==='on'||S.st==='pausa';
+    b.onclick=()=>{if(S.st==='on'||S.st==='pausa')return hist();if(!guarda()){erro=SEMESPACO;return desenha()}if(S.share)api('DELETE',S.share).catch(()=>{});erro='';shmsg='';msg='';vel=0;S=Object.assign(nova(),v);salvar();tudo();scrollTo(0,0)};
+    li.append(a,b);ol.append(li);
+  }
+}
+// ---- gasolina: consumo e preco valem para as proximas; km do painel e so desta viagem ----
+const numero=t=>{t=String(t).replace(/[^0-9.,]/g,'');const n=parseFloat(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t);return n>0&&isFinite(n)?n:0};
+const br=(n,a,b)=>n.toLocaleString('pt-BR',{minimumFractionDigits:a,maximumFractionDigits:b,useGrouping:false});
+let gasPadrao={c:41,p:6.46};try{const g=JSON.parse(localStorage.getItem('viagem-gas'));if(g&&g.c&&g.p)gasPadrao=g}catch(e){}
+function gasTexto(){
+  const g=S.gas||gasPadrao,km=S.kmp||S.dist/1000;
+  $('gastxt').textContent=g.c&&g.p?'R$ '+br(km/g.c*g.p,2,2)+' em '+br(km/g.c,1,2)+' L, por '+br(km,1,1)+' km':'Preencha o consumo e o preço';
+}
+function gasCampos(){const g=S.gas||gasPadrao;$('gc').value=br(g.c,0,2);$('gp').value=br(g.p,2,3);$('gk').value=S.kmp?br(S.kmp,0,1):'';gasTexto()}
+const tudo=()=>{desenha();listas();graficos();hist();gasCampos()};
 const metros=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371000};
 const fechaParada=t=>{if(S.stop){if(t-S.stop.t>=120000)S.stops.push({t:S.stop.t,f:t,p:S.stop.p});S.stop=null}};
 
@@ -309,7 +347,7 @@ $('fd').onsubmit=async e=>{
     const j=await lugares(q);
     msg=j.length?'Qual destes?':'Não achei. Tente com a cidade junto.';
     for(const l of j){const b=document.createElement('button');b.type='button';b.textContent=l.display_name;
-      b.onclick=()=>{S.via=null;S.passou=false;S.marcas=[];S.fic=null;S.dest={nome:l.display_name.split(',').slice(0,2).join(','),p:[+l.lat,+l.lon]};S.rota=null;S.tr=[];S.movR=0;S.cheg=0;ultPed=0;fora=0;msg='';$('ops').textContent='';salvar();if(S.last)tracar(S.last.p);desenha()};
+      b.onclick=()=>{S.via=null;S.passou=false;S.fic=null;S.dest={nome:l.display_name.split(',').slice(0,2).join(','),p:[+l.lat,+l.lon]};S.rota=null;S.movR=0;S.cheg=0;ultPed=0;fora=0;msg='';$('ops').textContent='';salvar();if(S.last)tracar(S.last.p);desenha()};
       $('ops').append(b)}
   }catch(x){msg='A busca falhou. Tente de novo ou cole as coordenadas do lugar, tipo -29.33, -49.72.'}
   desenha();
@@ -318,7 +356,7 @@ $('pula').onclick=()=>{S.passou=true;ultPed=0;if(S.last)tracar(S.last.p);salvar(
 // link com roteiro pronto: #via=lat,lon,nome&dest=lat,lon,nome
 {const h=new URLSearchParams(location.hash.slice(1)),le=k=>{const m=(h.get(k)||'').match(/^(-?[\d.]+),(-?[\d.]+),(.+)$/);return m&&{p:[+m[1],+m[2]],nome:m[3].slice(0,60)}},d=le('dest');
 if(d&&S.st!=='on'&&S.st!=='pausa'){if(S.st==='novo'){S.dest=d;S.via=le('via')}}}
-$('troca').onclick=()=>{S.dest=S.rota=S.via=null;S.passou=false;S.marcas=[];S.fic=null;S.tr=[];S.movR=0;S.cheg=0;msg='';$('dest').value='';salvar();desenha();listas()};
+$('troca').onclick=()=>{S.dest=S.rota=S.via=null;S.passou=false;S.fic=null;S.movR=0;S.cheg=0;msg='';$('dest').value='';salvar();desenha();listas()};
 
 function ponto(pos){
   if(S.st!=='on')return;
@@ -361,15 +399,20 @@ function liga(){
 function desliga(){if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;try{lock&&lock.release()}catch(e){}lock=null;vel=0}
 function fecha(){const t=Date.now();if(S.last)S.ult=S.last;if(S.last&&S.stop)S.par+=t-S.last.t;fechaParada(t);S.last=null;S.anc=null}
 
+for(const i of['gc','gp','gk'])$(i).onchange=()=>{
+  const c=numero($('gc').value),p=numero($('gp').value);S.kmp=numero($('gk').value);
+  if(c&&p){S.gas={c,p};gasPadrao={c,p};try{localStorage.setItem('viagem-gas',JSON.stringify(gasPadrao))}catch(e){}}
+  salvar();if(S.st==='fim')guarda();gasCampos();
+};
 $('b1').onclick=()=>{
   if(S.st==='on'){fecha();S.st='pausa';desliga()}
-  else if(S.st==='fim'){if(!conf){pede();return desenha()}if(S.share)api('DELETE',S.share).catch(()=>{});shmsg='';S=nova();ultPed=0;msg='';listas()}
+  else if(S.st==='fim'){if(!guarda()){erro=SEMESPACO;return desenha()}if(S.share)api('DELETE',S.share).catch(()=>{});erro='';shmsg='';S=nova();ultPed=0;msg='';salvar();tudo()}
   else{if(S.st==='novo')S.ini=Date.now();S.st='on';erro='';liga()}
-  conf=false;salvar();desenha();ultEnv=0;envia(true);
+  conf=false;salvar();tudo();ultEnv=0;envia(true);
 };
 $('b2').onclick=()=>{
   if(!conf){pede();return desenha()}
-  conf=false;if(S.st==='on')fecha();S.st='fim';S.fim=Date.now();desliga();salvar();desenha();envia(true);
+  conf=false;if(S.st==='on')fecha();S.st='fim';S.fim=Date.now();desliga();salvar();guarda();tudo();envia(true);
 };
 function pede(){conf=true;clearTimeout(confT);confT=setTimeout(()=>{conf=false;desenha()},4000)}
 
@@ -379,6 +422,7 @@ const mins=s=>{const m=Math.round(Math.abs(s)/60);return m>=60?Math.floor(m/60)+
 const hora=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const tempo=ms=>{const m=Math.max(1,Math.round(ms/60000));return m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'min':m+' min'};
 function desenha(){
+  gasTexto();
   $('hagora').textContent=hora(Date.now());
   const agora=Date.now(),on=S.st==='on',esp=on&&S.last?agora-S.last.t:0;
   const par=S.par+(S.stop?esp:0);
@@ -412,7 +456,7 @@ function desenha(){
   }
   const e=$('status');e.className=erro?'erro':'';
   e.textContent=erro||{novo:'Toque em Iniciar antes de sair',on:!S.last?'Procurando sinal de GPS...':S.stop?'Parada desde '+hora(S.stop.t):'Registrando desde '+hora(S.ini),pausa:'Registro pausado',fim:'Viagem encerrada às '+hora(S.fim)}[S.st];
-  $('b1').textContent={novo:'Iniciar',on:'Pausar',pausa:'Continuar',fim:conf?'Apagar esta e começar outra?':'Nova viagem'}[S.st];
+  $('b1').textContent={novo:'Iniciar',on:'Pausar',pausa:'Continuar',fim:'Nova viagem'}[S.st];
   $('b2').hidden=S.st==='novo'||S.st==='fim';$('b2').textContent=conf?'Confirmar fim?':'Encerrar';
   $('exp').hidden=S.pts.length<2;
 }
@@ -436,7 +480,7 @@ function listas(){
 function tela2d(id){const c=$(id),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const x=c.getContext('2d');x.scale(r,r);x.font='13px system-ui';x.lineJoin='round';return[x,w,h]}
 function graficos(){
   mostraMapa();
-  const [x,w,h]=$('rota').hidden?tela2d('graf'):tela2d('rota'),[g,gw,gh]=tela2d('graf'),P=S.pts;
+  const [x,w,h]=$('rota').hidden?[document.createElement('canvas').getContext('2d'),300,240]:tela2d('rota'),[g,gw,gh]=tela2d('graf'),P=S.pts;
   if(P.length<2){for(const [k,W,H] of[[x,w,h],[g,gw,gh]]){k.fillStyle='#fff';k.textAlign='center';k.fillText('Aparece quando você começar a andar',W/2,H/2)}return}
   let a=90,b=-90,c=180,d=-180;for(const p of P){a=Math.min(a,p[1]);b=Math.max(b,p[1]);c=Math.min(c,p[2]);d=Math.max(d,p[2])}
   const k=Math.cos((a+b)/2*Math.PI/180),e=Math.min((w-40)/Math.max((d-c)*k,.0005),(h-40)/Math.max(b-a,.0005));
@@ -461,7 +505,8 @@ $('gpx').onclick=()=>baixa('viagem.gpx','application/gpx+xml','<?xml version="1.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)salvar();else if(S.st==='on'){enviando=0;ultEnv=0;ultKV=0;liga();listas();graficos()}});
 addEventListener('pagehide',salvar);addEventListener('resize',()=>{graficos();mapa&&mapa.ajusta()});addEventListener('load',graficos);
 if(S.st==='on')liga();
-desenha();listas();graficos();
+if(S.st==='fim')guarda(); // viagem encerrada antes de existir a lista
+tudo();
 setInterval(desenha,1000);setInterval(()=>envia(),5000);setInterval(()=>{if(!document.hidden){listas();graficos()}},5000);
 }
 </script>
