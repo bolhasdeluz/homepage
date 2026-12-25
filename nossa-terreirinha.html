@@ -115,7 +115,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #7aa8ff;outline-offse
      <button class="b" id="btnSairTop" type="button" style="min-height:36px;font-size:12px;padding:0 12px">Sair</button>
    </div>
  </div>
- <div class="tg"><button class="b" id="tNames" aria-pressed="true">Mostrar só meu nome</button><button class="b" id="tRot" aria-pressed="false">Girar off</button><button class="b" id="tFoco" type="button">Ver todos</button></div>
+ <div class="tg"><button class="b" id="tNames" aria-pressed="true">Mostrar só meu nome</button><button class="b" id="tRot" aria-pressed="false">Girar off</button><button class="b" id="tFoco" type="button">Ver todos</button><button class="b" id="tTrilha" type="button" aria-pressed="false">🧭 Trilha de Aprendizado</button></div>
 </div>
 
 <div class="pn" id="info" role="status"></div>
@@ -489,6 +489,7 @@ function sync(){const list=all(),ids=new Set(list.map(d=>d.id));
  // quem escolhe "Batendo cabeça" vai pra frente do altar, de frente pra
  // ele — não entra na roda nem fica perto da Cambonagem
  baterCabeca.forEach((d,i)=>{if(duoAtivos.has(d.id))return;const b=BS.get(d.id);b.tx=ALTAR_POS.x+3.3;b.tz=ALTAR_POS.z+(i-(baterCabeca.length-1)/2)*1.1;b.ty=-Math.PI/2;if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}});
+ if(modoTrilha)aplicarPosicoesTrilha(list);
  rad=Math.max(RASSIST,11);renderChips();for(const b of BS.values())b._t=''}
 let rad=4;
 
@@ -667,7 +668,7 @@ function focarBoneco(d){const b=BS.get(d.id);if(!b||!ctl)return;
  const dir=C.position.clone().sub(ctl.target);if(dir.lengthSq()<1)dir.set(0,1.1,2.2);dir.setLength(4.5);
  C.position.copy(ctl.target.clone().add(dir));ctl.update();
  focando=d.id;}
-function sairDoFoco(){if(!ctl)return;ctl.target.set(0,.9,0);fit();ctl.update();focando=null}
+function sairDoFoco(){if(!ctl)return;if(modoTrilha){focarNaTrilha();focando=null;return}ctl.target.set(0,.9,0);fit();ctl.update();focando=null}
 $('#tFoco').onclick=sairDoFoco;
 
 // ── pose em dupla (photo booth) ── só local/visual, pra compor uma foto;
@@ -764,6 +765,8 @@ cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.cli
  if(acertos.find(i=>i.object.userData.quizToken)){abrirQuiz();return}
  if(acertos.find(i=>i.object.userData.palavraToken)){abrirPalavra();return}
  if(acertos.find(i=>i.object.userData.completeToken)){abrirComplete();return}
+ const marco=acertos.find(i=>typeof i.object.userData.marcoIndice==='number');
+ if(marco){abrirTextoDaTrilha(marco.object.userData.marcoIndice);return}
  const h=acertos.find(i=>i.object.userData.bid);const el=$('#info');if(!h){el.classList.remove('on');return}
  const d=all().find(x=>x.id===h.object.userData.bid);if(!d)return;
  if(duoEscolhendo){completarPar(d);return}
@@ -781,6 +784,103 @@ cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.cli
  $('#infoVer').onclick=()=>{jaFocado?sairDoFoco():focarBoneco(d);el.classList.remove('on')};
  $('#infoDupla').onclick=()=>{el.classList.remove('on');iniciarEscolhaDupla(d)};
  if(souEu)$('#infoEd').onclick=()=>window._giraAbrirEditor(d);el.classList.add('on');clearTimeout(infoT);infoT=setTimeout(()=>el.classList.remove('on'),6000)});
+
+// ── MODO TRILHA DE APRENDIZADO ── alterna entre a roda social normal e um
+// caminho linear onde cada boneco fica na posição correspondente a quantos
+// textos da Trilha de Aprendizado (Normas → Doutrina → Instrução →
+// Reflexão) já leu — substitui a cena separada trilha-aprendizado-3d.html,
+// que duplicava esse mesmo motor 3D só pra isso. Os marcos (pedras) abrem
+// o texto de verdade reaproveitando o mesmo handoff que já existe pra abrir
+// um texto específico vindo de outro domínio (ver capturarHandoffToken no
+// index.html) — só navega pra URL certa, sem precisar de nenhuma rota nova
+const TRILHA_APRENDIZADO_CATEGORIAS=['normas','doutrina','instrucao','reflexao'];
+const TRILHA_ORIGEM={x:0,z:-26}; // bem longe da roda (raio ~13-20), fora do enquadramento normal — não precisa esconder o cenário da roda, só não aparece no quadro
+const PASSO_Z_TRILHA=2.4,JITTER_X_TRILHA=[0,.55,-.55,.3,-.3];
+const xDoIndiceTrilha=i=>JITTER_X_TRILHA[i%JITTER_X_TRILHA.length];
+let modoTrilha=false,trilhaItens=[],trilhaCarregando=false,grupoTrilha3d=null;
+
+// mesma lógica de grupoEfetivoDoPerfil/textosVisivel do index.html — qual
+// "grupo" de visibilidade de texto essa pessoa enxerga (admin não existe
+// como conceito nessa página, então usa sempre o grupo efetivo do perfil)
+function meuGrupoTextos(){
+ const p=window.meuPerfilCompleto;
+ if(!p)return'publico';
+ if(p.ativo===false)return'visitante';
+ const g=p.grupo||'visitante';
+ return GRUPOS_LEGADO_PARA_ASSISTENCIA.has(g)?'assistencia':g;
+}
+async function carregarTrilhaItens(){
+ if(trilhaCarregando)return;trilhaCarregando=true;
+ try{
+  const res=await fetch('/api/textos');
+  const todos=res.ok?await res.json():[];
+  const meuGrupo=meuGrupoTextos();
+  trilhaItens=Array.isArray(todos)?TRILHA_APRENDIZADO_CATEGORIAS.flatMap(cat=>
+   todos.filter(t=>(t.grupos||[]).includes(meuGrupo)).filter(t=>t.categoria===cat)
+    .sort((a,b)=>(a.data||'').localeCompare(b.data||''))
+  ):[];
+ }catch(e){trilhaItens=[]}
+ trilhaCarregando=false;
+}
+function posicaoNaTrilha(trilhaLidos){
+ const n=trilhaItens.length;
+ if(!n)return{x:0,z:0,idx:0};
+ const idx=Math.max(0,Math.min(n-1,trilhaLidos||0));
+ return{x:xDoIndiceTrilha(idx),z:idx*PASSO_Z_TRILHA,idx};
+}
+function montarCenarioTrilha(){
+ if(grupoTrilha3d){S.remove(grupoTrilha3d)}
+ grupoTrilha3d=new THREE.Group();grupoTrilha3d.position.set(TRILHA_ORIGEM.x,0,TRILHA_ORIGEM.z);S.add(grupoTrilha3d);
+ const n=Math.max(trilhaItens.length,1);
+ const comprimento=n*PASSO_Z_TRILHA+4;
+ mk(new THREE.BoxGeometry(2.6,.3,comprimento),'#cdb08e',0,-.15,comprimento/2-1.6,grupoTrilha3d);
+ trilhaItens.forEach((item,i)=>{
+  const x=xDoIndiceTrilha(i),z=i*PASSO_Z_TRILHA;
+  const base=cyl(.3,.12,'#b98f6a',x,.06,z,grupoTrilha3d);
+  const anel=new THREE.Mesh(new THREE.TorusGeometry(.32,.035,10,28),new THREE.MeshStandardMaterial({color:'#e9b949',metalness:.3,roughness:.4}));
+  anel.rotation.x=Math.PI/2;anel.position.set(x,.13,z);grupoTrilha3d.add(anel);
+  base.userData.marcoIndice=i;anel.userData.marcoIndice=i;
+ });
+}
+function aplicarPosicoesTrilha(list){
+ list.forEach(d=>{
+  const b=BS.get(d.id);if(!b)return;
+  const p=posicaoNaTrilha(d.trilhaLidos||0);
+  b.tx=TRILHA_ORIGEM.x+p.x;b.tz=TRILHA_ORIGEM.z+p.z;b.ty=0;
+  if(b.root.position.lengthSq()===0){b.root.position.set(b.tx,0,b.tz);b.root.rotation.y=b.ty}
+ });
+}
+function focarNaTrilha(){
+ if(!ctl)return;
+ const meuD=all().find(d=>d.id===window.meuId);
+ const p=posicaoNaTrilha(meuD?meuD.trilhaLidos||0:0);
+ ctl.target.set(TRILHA_ORIGEM.x+p.x,1.1,TRILHA_ORIGEM.z+p.z);
+ const dir=C.position.clone().sub(ctl.target);if(dir.lengthSq()<1)dir.set(0,1.3,4.2);dir.setLength(6);
+ C.position.copy(ctl.target.clone().add(dir));ctl.update();
+}
+function abrirTextoDaTrilha(i){
+ const item=trilhaItens[i];if(!item)return;
+ const sufixo=String(item.id).replace(/^texto:/,'');
+ location.href='/#pagina=textos&texto='+encodeURIComponent(sufixo);
+}
+async function toggleModoTrilha(){
+ modoTrilha=!modoTrilha;
+ const btn=$('#tTrilha');
+ if(modoTrilha){
+  if(focando)sairDoFoco();
+  if(duoPar)sairDaPoseDupla();
+  btn.disabled=true;btn.setAttribute('aria-pressed','true');btn.textContent='Carregando…';
+  await carregarTrilhaItens();
+  montarCenarioTrilha();
+  btn.disabled=false;btn.textContent='🧭 Voltar pra roda';
+  sync();focarNaTrilha();
+ } else {
+  if(grupoTrilha3d){S.remove(grupoTrilha3d);grupoTrilha3d=null}
+  btn.setAttribute('aria-pressed','false');btn.textContent='🧭 Trilha de Aprendizado';
+  sync();sairDoFoco();
+ }
+}
+$('#tTrilha').onclick=toggleModoTrilha;
 
 function setTop(){document.documentElement.style.setProperty('--topH',$('#top').offsetHeight+'px')}
 function fit(){const a=innerWidth/innerHeight,d=(rad+5)*(a<.8?3.7:a<1.2?2.9:2.35);const dir=C.position.clone().sub(ctl?ctl.target:new THREE.Vector3(0,.9,0));if(dir.lengthSq()<1)dir.set(0,1.05,1);dir.setLength(d);C.position.copy((ctl?ctl.target:new THREE.Vector3(0,.9,0)).clone().add(dir));if(!ctl)C.lookAt(0,.9,0)}
@@ -800,7 +900,10 @@ $('#tRot').onclick=()=>setGirar(!(ctl&&ctl.autoRotate));
 window._giraSync=sync;
 window._giraFit=fit;
 size();fit();$('#wait').remove();
-carregarReal().then(fit);
+// ?modo=trilha — chega direto no modo Trilha (ver textosAbrirTrilhaAprendizado
+// no index.html), sem precisar clicar no botão depois de carregar
+const modoInicialTrilha=new URLSearchParams(location.search).get('modo')==='trilha';
+carregarReal().then(modoInicialTrilha?toggleModoTrilha:fit);
 
 // poses
 const clock=new THREE.Clock(),v=new THREE.Vector3();
