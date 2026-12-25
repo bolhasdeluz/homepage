@@ -809,15 +809,29 @@ function meuGrupoTextos(){
  const g=p.grupo||'visitante';
  return GRUPOS_LEGADO_PARA_ASSISTENCIA.has(g)?'assistencia':g;
 }
+// cada categoria vira um "ramo" que sai de um ponto comum (o cruzamento),
+// numa direção diferente — N/E/S/O — em vez de tudo numa linha reta só. A
+// ORDEM de leitura continua a mesma de sempre (Normas → Doutrina →
+// Instrução → Reflexão, cronológica dentro de cada uma); só o desenho no
+// chão passou a se ramificar, pra ficar claro "pra onde vai" cada parte
+const RAMO_ANGULOS={normas:0,doutrina:Math.PI/2,instrucao:Math.PI,reflexao:-Math.PI/2};
+function dirDoRamo(categoria){const a=RAMO_ANGULOS[categoria]||0;return{dx:Math.sin(a),dz:Math.cos(a),px:Math.cos(a),pz:-Math.sin(a)}}
+function posNoRamo(categoria,idxNaCategoria){
+ const d=dirDoRamo(categoria),dist=(idxNaCategoria+1)*PASSO_Z_TRILHA,zig=xDoIndiceTrilha(idxNaCategoria);
+ return{x:d.dx*dist+d.px*zig,z:d.dz*dist+d.pz*zig};
+}
 async function carregarTrilhaItens(){
  if(trilhaCarregando)return;trilhaCarregando=true;
  try{
   const res=await fetch('/api/textos');
   const todos=res.ok?await res.json():[];
   const meuGrupo=meuGrupoTextos();
-  trilhaItens=Array.isArray(todos)?TRILHA_APRENDIZADO_CATEGORIAS.flatMap(cat=>
+  const porCategoria=TRILHA_APRENDIZADO_CATEGORIAS.map(cat=>
    todos.filter(t=>(t.grupos||[]).includes(meuGrupo)).filter(t=>t.categoria===cat)
     .sort((a,b)=>(a.data||'').localeCompare(b.data||''))
+  );
+  trilhaItens=Array.isArray(todos)?porCategoria.flatMap((lista,ci)=>
+   lista.map((item,idxNaCategoria)=>({...item,ramoCategoria:TRILHA_APRENDIZADO_CATEGORIAS[ci],ramoIdx:idxNaCategoria}))
   ):[];
  }catch(e){trilhaItens=[]}
  trilhaCarregando=false;
@@ -840,21 +854,30 @@ function posicaoNaTrilha(trilhaLidos,id){
  const n=trilhaItens.length;
  if(!n)return{x:0,z:0,idx:0};
  const idx=Math.max(0,Math.min(n-1,trilhaLidos||0));
+ const item=trilhaItens[idx],base=posNoRamo(item.ramoCategoria,item.ramoIdx);
  const j=id?jitterPessoaTrilha(id):{x:0,z:0};
- return{x:xDoIndiceTrilha(idx)+j.x,z:idx*PASSO_Z_TRILHA+j.z,idx};
+ return{x:base.x+j.x,z:base.z+j.z,idx};
 }
 function montarCenarioTrilha(){
  if(grupoTrilha3d){S.remove(grupoTrilha3d)}
  grupoTrilha3d=new THREE.Group();grupoTrilha3d.position.set(TRILHA_ORIGEM.x,0,TRILHA_ORIGEM.z);S.add(grupoTrilha3d);
- const n=Math.max(trilhaItens.length,1);
- const comprimento=n*PASSO_Z_TRILHA+4;
- mk(new THREE.BoxGeometry(5.6,.3,comprimento),'#cdb08e',0,-.15,comprimento/2-1.6,grupoTrilha3d);
- trilhaItens.forEach((item,i)=>{
-  const x=xDoIndiceTrilha(i),z=i*PASSO_Z_TRILHA;
-  const base=cyl(.3,.12,'#b98f6a',x,.06,z,grupoTrilha3d);
-  const anel=new THREE.Mesh(new THREE.TorusGeometry(.32,.035,10,28),new THREE.MeshStandardMaterial({color:'#e9b949',metalness:.3,roughness:.4}));
-  anel.rotation.x=Math.PI/2;anel.position.set(x,.13,z);grupoTrilha3d.add(anel);
-  base.userData.marcoIndice=i;anel.userData.marcoIndice=i;
+ // cruzamento central, onde os 4 ramos se encontram
+ cyl(1.7,.3,'#cdb08e',0,-.15,0,grupoTrilha3d);
+ TRILHA_APRENDIZADO_CATEGORIAS.forEach(cat=>{
+  const itensDoRamo=trilhaItens.filter(t=>t.ramoCategoria===cat);
+  if(!itensDoRamo.length)return;
+  const d=dirDoRamo(cat),n=itensDoRamo.length,comprimento=n*PASSO_Z_TRILHA+1.6;
+  const centroDist=comprimento/2;
+  const ramo=mk(new THREE.BoxGeometry(3.4,.3,comprimento),'#cdb08e',d.dx*centroDist,-.15,d.dz*centroDist,grupoTrilha3d);
+  ramo.rotation.y=Math.atan2(d.dx,d.dz);
+  itensDoRamo.forEach(item=>{
+   const p=posNoRamo(cat,item.ramoIdx);
+   const base=cyl(.3,.12,'#b98f6a',p.x,.06,p.z,grupoTrilha3d);
+   const anel=new THREE.Mesh(new THREE.TorusGeometry(.32,.035,10,28),new THREE.MeshStandardMaterial({color:'#e9b949',metalness:.3,roughness:.4}));
+   anel.rotation.x=Math.PI/2;anel.position.set(p.x,.13,p.z);grupoTrilha3d.add(anel);
+   const idxGlobal=trilhaItens.indexOf(item);
+   base.userData.marcoIndice=idxGlobal;anel.userData.marcoIndice=idxGlobal;
+  });
  });
 }
 function aplicarPosicoesTrilha(list){
