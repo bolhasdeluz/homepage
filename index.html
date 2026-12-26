@@ -12048,6 +12048,37 @@ async function calLoteExcluir() {
   calRenderLoteBarra(); calRenderModoAtual();
 }
 
+function calExportarCSV() {
+  if (!calSessoes.length) { alert('Nenhuma sessão pra exportar ainda.'); return; }
+  const colunas = [
+    ['Ano', s => (s.data || '').slice(0, 4)],
+    ['Nome', s => s.nome],
+    ['Data', s => s.data],
+    ['Data alternativa', s => s.dataAlternativa],
+    ['Hora', s => s.hora],
+    ['Hora alternativa', s => s.horaAlternativa],
+    ['Tipo', s => CAL_TIPO_LABEL[s.tipo] || s.tipo],
+    ['Lado', s => CAL_LADO_LABEL[s.lado] || s.lado],
+    ['Linha de trabalho', s => s.linha],
+    ['Onde', s => s.onde],
+    ['Endereço', s => s.endereco],
+    ['Descrição', s => s.descricao],
+    ['Responsável', s => s.responsavel],
+    ['Tambor', s => RC_TAMBOR_LABEL[s.tambor] || s.tambor],
+    ['Marco', s => s.marco === 'Cruz:Outro' ? (s.marcoOutroNome || 'Cruzamento — Outro') : s.marco],
+    ['Link do Drive', s => s.driveLink],
+  ];
+  const linhas = [colunas.map(c => csvEscape(c[0])).join(',')];
+  calSessoes.slice().sort((a, b) => (a.data || '').localeCompare(b.data || '')).forEach(s => {
+    linhas.push(colunas.map(c => csvEscape(c[1](s))).join(','));
+  });
+  const csv = '\ufeff' + linhas.join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = `calendario-bolhas-de-luz-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+}
+
 function calAtualizarControlesAdmin() {
   const el = document.getElementById('cal-controles-admin');
   if (!el) return;
@@ -12065,6 +12096,7 @@ function calAtualizarControlesAdmin() {
       <button onclick="calToggleMaisFerramentasCal()" class="cal-btn-admin"><span id="cal-mais-ferramentas-seta">▸</span> Mais ferramentas</button>
       <div id="cal-mais-ferramentas-wrap" style="display:none;width:100%;gap:6px;flex-wrap:wrap">
         <button onclick="showPage('relatorio-calendario')" class="cal-btn-admin">📊 Relatório do Calendário</button>
+        <button onclick="calExportarCSV()" class="cal-btn-admin">⬇️ Exportar planilha (todos os anos)</button>
         <button onclick="calAbrirVisibilidadeTipo()" class="cal-btn-admin">⚙️ Visibilidade por tipo</button>
         <button onclick="calAbrirInfoTipo()" class="cal-btn-admin">📋 Informações por tipo</button>
         <button onclick="calAbrirVincular()" class="cal-btn-admin">🔗 Vincular Google Agenda</button>
