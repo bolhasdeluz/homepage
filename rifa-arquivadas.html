@@ -93,6 +93,12 @@ function renderLista() {
     const naoLivres = Object.entries(r.numeros || {})
       .filter(([, info]) => info.status !== 'livre')
       .sort((a, b) => a[0].localeCompare(b[0]));
+    const pagamentos = Object.entries(r.numeros || {})
+      .filter(([, info]) => info.status === 'pago')
+      .sort((a, b) => (a[1].pagoEm || 0) - (b[1].pagoEm || 0));
+    const preco = Number(r.precoPorNumero) || 0;
+    const arrecadado = (c.pago || 0) * preco;
+    const aindaNaoConfirmado = (total - (c.pago || 0)) * preco;
     return `
       <details class="rifa">
         <summary>
@@ -107,9 +113,26 @@ function renderLista() {
           ${[...STATUS_CONHECIDOS, ...Object.keys(c).filter(s => !STATUS_CONHECIDOS.includes(s) && c[s] > 0)]
             .map(s => `<div>${esc(STATUS_ROTULO[s] || s)}<b>${c[s] || 0}</b></div>`).join('')}
         </div>
-        ${r.precoPorNumero ? `<div class="saldo">💰 Arrecadado (números pagos): <b>${fmtMoeda((c.pago || 0) * r.precoPorNumero)}</b> · Previsto se vender tudo: ${fmtMoeda(total * r.precoPorNumero)} · ${fmtMoeda(r.precoPorNumero)}/número</div>` : ''}
+        ${preco ? `<div class="saldo">💰 Arrecadado (números pagos): <b>${fmtMoeda(arrecadado)}</b> · Ainda não confirmado (atribuído/reservado/livre): ${fmtMoeda(aindaNaoConfirmado)} · ${fmtMoeda(preco)}/número</div>` : ''}
         ${premios.length ? `<div class="premios"><b>Prêmios:</b> ${premios.map(esc).join(' · ')}</div>` : ''}
         ${vencedores.length ? `<div><b>Ganhadores:</b>${vencedores.map(v => `<div class="venc">🏆 nº ${esc(v.numero)} — ${esc(v.nome || '—')} (${esc(v.premio || '')})</div>`).join('')}</div>` : ''}
+        ${preco ? `<details class="tabela-detalhe">
+          <summary>▸ Ver extrato financeiro (${pagamentos.length} pagamento${pagamentos.length === 1 ? '' : 's'})</summary>
+          <table>
+            <thead><tr><th>Data</th><th>Número</th><th>Nome</th><th>Valor</th><th>Saldo acumulado</th></tr></thead>
+            <tbody>
+              ${pagamentos.map(([numero, info], i) => `
+                <tr>
+                  <td>${fmtData(info.pagoEm)}</td>
+                  <td>${esc(numero)}</td>
+                  <td>${esc(info.nome || '—')}</td>
+                  <td>${fmtMoeda(preco)}</td>
+                  <td>${fmtMoeda(preco * (i + 1))}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </details>` : ''}
         <details class="tabela-detalhe">
           <summary>▸ Ver lista de números (comprados, atribuídos e reservados)</summary>
           <input class="filtro" placeholder="Filtrar por número, nome, e-mail ou telefone..." oninput="filtrarTabela(${idx}, this.value)">
