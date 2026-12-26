@@ -599,6 +599,31 @@ export async function onRequest(context) {
         return json({ vencedorAntigo, novoVencedor, rifa: alvo });
       }
 
+      // RELATÓRIO DE GASTOS — registra em que o dinheiro arrecadado com a
+      // rifa foi gasto, pra acompanhar o saldo (arrecadado - gastos). Com
+      // rifaId funciona em QUALQUER rifa (inclusive já arquivada, pra lançar
+      // gastos depois de encerrar); sem rifaId cai na rifa ativa, pra manter
+      // compatibilidade com quem já chamava isso de dentro da rifa aberta.
+      if (acao === 'adicionar-gasto' || acao === 'remover-gasto') {
+        if (!isAdmin) return json({ error: 'Não autorizado' }, 403);
+        const rifaId = body.rifaId ? String(body.rifaId) : null;
+        const alvo = rifaId ? await KV.get(rifaId, { type: 'json' }) : await buscarAtiva(KV);
+        if (!alvo) return json({ error: rifaId ? 'Rifa não encontrada.' : 'Não há rifa ativa no momento.' }, 404);
+        if (acao === 'adicionar-gasto') {
+          const descricao = (body.descricao || '').trim();
+          const valor = Number(body.valor);
+          if (!descricao) return json({ error: 'Informe a descrição do gasto.' }, 400);
+          if (!valor || valor <= 0) return json({ error: 'Informe um valor válido.' }, 400);
+          if (!Array.isArray(alvo.gastos)) alvo.gastos = [];
+          alvo.gastos.push({ id: gerarToken(), descricao, valor, criadoEm: Date.now() });
+        } else {
+          const id = String(body.id || '');
+          alvo.gastos = (alvo.gastos || []).filter(g => g.id !== id);
+        }
+        await KV.put(alvo.id, JSON.stringify(alvo));
+        return json(alvo);
+      }
+
       const rifa = await buscarAtiva(KV);
       if (!rifa) return json({ error: 'Não há rifa ativa no momento.' }, 404);
 
@@ -902,26 +927,6 @@ export async function onRequest(context) {
         rifa.precoPorNumero = Number(body.precoPorNumero) || 0;
         rifa.dataSorteio = body.dataSorteio || '';
         rifa.motivo = body.motivo || '';
-        await KV.put(rifa.id, JSON.stringify(rifa));
-        return json(rifa);
-      }
-
-      // RELATÓRIO DE GASTOS — registra em que o dinheiro arrecadado com a
-      // rifa foi gasto, pra acompanhar o saldo (arrecadado - gastos)
-      if (acao === 'adicionar-gasto') {
-        const descricao = (body.descricao || '').trim();
-        const valor = Number(body.valor);
-        if (!descricao) return json({ error: 'Informe a descrição do gasto.' }, 400);
-        if (!valor || valor <= 0) return json({ error: 'Informe um valor válido.' }, 400);
-        if (!Array.isArray(rifa.gastos)) rifa.gastos = [];
-        rifa.gastos.push({ id: gerarToken(), descricao, valor, criadoEm: Date.now() });
-        await KV.put(rifa.id, JSON.stringify(rifa));
-        return json(rifa);
-      }
-
-      if (acao === 'remover-gasto') {
-        const id = String(body.id || '');
-        rifa.gastos = (rifa.gastos || []).filter(g => g.id !== id);
         await KV.put(rifa.id, JSON.stringify(rifa));
         return json(rifa);
       }
