@@ -355,7 +355,18 @@ $('fd').onsubmit=async e=>{
 $('pula').onclick=()=>{S.passou=true;ultPed=0;if(S.last)tracar(S.last.p);salvar();desenha()};
 // link com roteiro pronto: #via=lat,lon,nome&dest=lat,lon,nome
 {const h=new URLSearchParams(location.hash.slice(1)),le=k=>{const m=(h.get(k)||'').match(/^(-?[\d.]+),(-?[\d.]+),(.+)$/);return m&&{p:[+m[1],+m[2]],nome:m[3].slice(0,60)}},d=le('dest');
-if(d&&S.st!=='on'&&S.st!=='pausa'){if(S.st==='novo'){S.dest=d;S.via=le('via')}}}
+// viagem esquecida gravando: encerra no ultimo ponto registrado, para nao somar horas paradas
+const u=S.pts.length?S.pts[S.pts.length-1][0]:0,fimReal=Math.max(u,S.last?S.last.t:0);
+if((S.st==='on'||S.st==='pausa')&&fimReal&&Date.now()-fimReal>8*3600000){
+  if(S.stop){if(fimReal-S.stop.t>=120000)S.stops.push({t:S.stop.t,f:fimReal,p:S.stop.p});S.stop=null}
+  S.last=null;S.anc=null;S.fic=null;S.fim=fimReal;S.st='fim';S.share=null;salvar();
+}
+// link com destino abre uma viagem nova, com a anterior ja guardada
+if(d&&S.st==='fim'){if(guarda()){S=nova()}else erro=SEMESPACO}
+if(d){ // serve tambem para a viagem que ja esta gravando sem destino
+  if(!S.dest||metros(S.dest.p,d.p)>300){S.dest=d;S.via=le('via');S.passou=false;S.rota=null;S.fic=null;S.movR=0;S.cheg=0;salvar()}
+  history.replaceState(null,'',location.pathname);
+}}
 $('troca').onclick=()=>{S.dest=S.rota=S.via=null;S.passou=false;S.fic=null;S.movR=0;S.cheg=0;msg='';$('dest').value='';salvar();desenha();listas()};
 
 function ponto(pos){
