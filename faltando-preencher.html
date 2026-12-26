@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Faltando preencher — Bolhas de Luz</title>
+<style>
+body{font-family:'DM Sans',system-ui,sans-serif;background:#fdf8f3;color:#2e1a0e;margin:0;padding:20px;max-width:900px;margin:0 auto}
+h1{font-family:'Playfair Display',serif;font-size:1.3rem;margin:0 0 4px}
+p.sub{color:#8a7a6e;margin:0 0 20px;font-size:.9rem}
+.bloco{background:#fff;border:1px solid #e8dfd3;border-radius:12px;padding:16px 18px;margin-bottom:20px}
+.bloco h2{font-size:1rem;margin:0 0 4px}
+.bloco p.nota{color:#8a7a6e;font-size:.82rem;margin:0 0 14px}
+.controles{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.controles select{padding:6px 10px;border:1px solid #e8dfd3;border-radius:8px;font-size:.85rem;background:#fff}
+.contador{font-weight:700;color:#8a6d1a;font-size:.9rem;margin-left:auto}
+.linha-falta{border:1px solid #f0e8dd;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.linha-falta .topo{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.linha-falta .nome{font-weight:600}
+.linha-falta .data{color:#8a7a6e;font-size:.8rem}
+.linha-falta .faltas{font-size:.78rem;color:#a33;margin-top:3px}
+.linha-falta .form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.linha-falta select,.linha-falta input{padding:5px 8px;border:1px solid #e8dfd3;border-radius:7px;font-size:.82rem}
+.btn-salvar{background:#8a6d1a;color:#fff;border:none;border-radius:7px;padding:6px 14px;font-size:.82rem;cursor:pointer}
+.btn-salvar:disabled{opacity:.5;cursor:default}
+.vazio{color:#8a7a6e;font-size:.85rem;padding:10px 0}
+.badge-ok{display:inline-block;background:#eafaf0;color:#2e7d4f;border-radius:999px;padding:1px 9px;font-size:.72rem;font-weight:600;margin-left:8px}
+table.conferencia{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:6px}
+table.conferencia th,table.conferencia td{text-align:left;padding:6px 8px;border-bottom:1px solid #f0e8dd}
+table.conferencia th{color:#8a7a6e;font-weight:600}
+#status{color:#8a7a6e;font-size:.9rem;margin:20px 0}
+</style>
+</head>
+<body>
+<h1>📋 Faltando preencher</h1>
+<p class="sub">Registros incompletos, pra você alimentar aos poucos. Nada é apagado, escondido ou preenchido por dedução — só o que você salvar aqui muda.</p>
+<div id="status">Carregando...</div>
+
+<div id="bloco-sessoes" class="bloco" style="display:none">
+  <h2>🗓️ Sessões</h2>
+  <p class="nota">Tipo, tambor, lado e linha de trabalho. "Não teve tambor" já é informação preenchida — só entra na lista quem está em branco mesmo.</p>
+  <div class="controles">
+    <select id="filtro-ano"></select>
+    <select id="filtro-falta">
+      <option value="">Qualquer falta</option>
+      <option value="tipo">Tipo (aberta/fechada)</option>
+      <option value="tambor">Tambor</option>
+      <option value="lado">Lado</option>
+      <option value="linha">Linha de trabalho</option>
+    </select>
+    <span class="contador" id="contador-sessoes"></span>
+  </div>
+  <div id="lista-sessoes"></div>
+</div>
+
+<div id="bloco-desenvolvimento" class="bloco" style="display:none">
+  <h2>🔍 Conferir "Desenvolvimento" em 2026</h2>
+  <p class="nota">Está aparecendo só em lado ou só em linha, nunca nos dois — pode ser proposital ou pode faltar completar. Só mostrando, não alterei nada.</p>
+  <table class="conferencia">
+    <thead><tr><th>Data</th><th>Nome</th><th>Lado</th><th>Linha</th></tr></thead>
+    <tbody id="tabela-desenvolvimento"></tbody>
+  </table>
+</div>
+
+<script>
+const SESSOES_API = '/api/sessoes';
+const LINHAS_API = '/api/sessoes-linhas';
+let senha = sessionStorage.getItem('faltandoPreencherSenha') || '';
+let sessoesCache = [];
+let linhasOpcoes = [];
+
+const NAO_GIRA = ['Reuniao', 'Visita', 'Familia'];
+const TIPO_OPCOES = ['Interna', 'Atendimento', 'Visita', 'Familia', 'Reuniao'];
+const LADO_OPCOES = ['Umbanda', 'Quimbanda', 'Oriente', 'Desenvolvimento'];
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtDataCurta(iso) {
+  if (!iso) return '—';
+  const [a, m, d] = iso.split('-');
+  return `${d}/${m}/${a}`;
+}
+
+function faltasDe(s) {
+  const naoGira = NAO_GIRA.includes(s.tipo);
+  const faltas = [];
+  if (s.tipo === '') faltas.push('tipo');
+  if (!naoGira) {
+    if (s.tambor === '') faltas.push('tambor');
+    if (s.lado === '') faltas.push('lado');
+    if (s.linha === '') faltas.push('linha');
+  }
+  return faltas;
+}
+
+const FALTA_LABEL = { tipo: 'Tipo (aberta/fechada)', tambor: 'Tambor', lado: 'Lado', linha: 'Linha de trabalho' };
+
+async function carregar() {
+  const statusEl = document.getElementById('status');
+  if (!senha) {
+    senha = (prompt('Senha de admin:') || '').trim();
+    if (!senha) { statusEl.textContent = 'Precisa da senha de admin pra continuar.'; return; }
+    sessionStorage.setItem('faltandoPreencherSenha', senha);
+  }
+  statusEl.textContent = 'Carregando...';
+  try {
+    const [resSessoes, resLinhas] = await Promise.all([
+      fetch(SESSOES_API),
+      fetch(LINHAS_API),
+    ]);
+    sessoesCache = resSessoes.ok ? await resSessoes.json() : [];
+    linhasOpcoes = resLinhas.ok ? await resLinhas.json() : [];
+    statusEl.textContent = '';
+    document.getElementById('bloco-sessoes').style.display = '';
+    document.getElementById('bloco-desenvolvimento').style.display = '';
+    montarFiltroAno();
+    renderSessoes();
+    renderDesenvolvimento();
+  } catch (e) {
+    statusEl.textContent = 'Não consegui carregar — tenta recarregar a página.';
+  }
+}
+
+function montarFiltroAno() {
+  const anos = Array.from(new Set(sessoesCache.map(s => (s.data || '').slice(0, 4)).filter(Boolean))).sort();
+  const sel = document.getElementById('filtro-ano');
+  sel.innerHTML = '<option value="">Todos os anos</option>' + anos.map(a => `<option value="${a}">${a}</option>`).join('');
+  sel.onchange = renderSessoes;
+  document.getElementById('filtro-falta').onchange = renderSessoes;
+}
+
+function renderSessoes() {
+  const anoFiltro = document.getElementById('filtro-ano').value;
+  const faltaFiltro = document.getElementById('filtro-falta').value;
+
+  const comFaltas = sessoesCache
+    .map(s => ({ s, faltas: faltasDe(s) }))
+    .filter(x => x.faltas.length)
+    .filter(x => !anoFiltro || (x.s.data || '').startsWith(anoFiltro))
+    .filter(x => !faltaFiltro || x.faltas.includes(faltaFiltro))
+    .sort((a, b) => (a.s.data || '').localeCompare(b.s.data || ''));
+
+  document.getElementById('contador-sessoes').textContent = comFaltas.length ? `faltam ${comFaltas.length}` : '';
+
+  const listaEl = document.getElementById('lista-sessoes');
+  if (!comFaltas.length) {
+    listaEl.innerHTML = '<div class="vazio">Nada faltando com esse filtro ✦</div>';
+    return;
+  }
+
+  listaEl.innerHTML = comFaltas.map(({ s, faltas }) => `
+    <div class="linha-falta" data-id="${esc(s.id)}">
+      <div class="topo">
+        <div>
+          <span class="nome">${esc(s.nome || '(sem nome)')}</span>
+          <span class="data">${fmtDataCurta(s.data)}</span>
+        </div>
+      </div>
+      <div class="faltas">Falta: ${faltas.map(f => esc(FALTA_LABEL[f])).join(', ')}</div>
+      <div class="form">
+        ${faltas.includes('tipo') ? `
+          <select class="campo-tipo">
+            <option value="">Tipo…</option>
+            ${TIPO_OPCOES.map(t => `<option value="${t}">${t}</option>`).join('')}
+          </select>` : ''}
+        ${faltas.includes('tambor') ? `
+          <select class="campo-tambor">
+            <option value="">Tambor…</option>
+            <option value="confirmado">Teve tambor</option>
+            <option value="nao">Não teve tambor</option>
+          </select>` : ''}
+        ${faltas.includes('lado') ? `
+          <select class="campo-lado">
+            <option value="">Lado…</option>
+            ${LADO_OPCOES.map(l => `<option value="${l}">${l}</option>`).join('')}
+          </select>` : ''}
+        ${faltas.includes('linha') ? `
+          <select class="campo-linha">
+            <option value="">Linha de trabalho…</option>
+            ${linhasOpcoes.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}
+          </select>` : ''}
+        <button class="btn-salvar" onclick="salvarLinha('${esc(s.id)}')">Salvar</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function salvarLinha(id) {
+  const linhaEl = document.querySelector(`.linha-falta[data-id="${CSS.escape(id)}"]`);
+  if (!linhaEl) return;
+  const campos = {};
+  const tipo = linhaEl.querySelector('.campo-tipo');
+  const tambor = linhaEl.querySelector('.campo-tambor');
+  const lado = linhaEl.querySelector('.campo-lado');
+  const linha = linhaEl.querySelector('.campo-linha');
+  // só manda o que ela realmente escolheu — campo deixado em branco continua
+  // em branco, não inventa valor nenhum
+  if (tipo && tipo.value) campos.tipo = tipo.value;
+  if (tambor && tambor.value) campos.tambor = tambor.value;
+  if (lado && lado.value) campos.lado = lado.value;
+  if (linha && linha.value) campos.linha = linha.value;
+  if (!Object.keys(campos).length) { alert('Preenche pelo menos um campo antes de salvar.'); return; }
+
+  try {
+    const res = await fetch(SESSOES_API, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': senha },
+      body: JSON.stringify({ id, ...campos }),
+    });
+    const atualizado = await res.json();
+    if (!res.ok) { alert(atualizado.error || 'Não consegui salvar.'); return; }
+    const idx = sessoesCache.findIndex(s => s.id === id);
+    if (idx !== -1) sessoesCache[idx] = atualizado;
+    renderSessoes();
+  } catch (e) {
+    alert('Não consegui salvar — tenta de novo.');
+  }
+}
+
+function renderDesenvolvimento() {
+  // só 2026, conforme pedido — qualquer registro que use "Desenvolvimento"
+  // em lado ou em linha, pra ela conferir junto (não é "falta", é conferência)
+  const registros = sessoesCache.filter(s =>
+    (s.data || '').startsWith('2026') && (s.lado === 'Desenvolvimento' || s.linha === 'Desenvolvimento')
+  );
+  const corpo = document.getElementById('tabela-desenvolvimento');
+  if (!registros.length) {
+    corpo.innerHTML = '<tr><td colspan="4" style="color:#8a7a6e">Nenhum encontrado ✦</td></tr>';
+    return;
+  }
+  corpo.innerHTML = registros
+    .sort((a, b) => (a.data || '').localeCompare(b.data || ''))
+    .map(s => `<tr><td>${fmtDataCurta(s.data)}</td><td>${esc(s.nome || '—')}</td><td>${esc(s.lado || '—')}</td><td>${esc(s.linha || '—')}</td></tr>`)
+    .join('');
+}
+
+carregar();
+</script>
+</body>
+</html>
