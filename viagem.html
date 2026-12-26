@@ -221,10 +221,10 @@ function progresso(p,dt,parada){
   // antes da parada programada, so olha o trecho ate ela (ida e volta podem usar a mesma rua)
   if(S.via&&!S.passou){
     const dv=metros(p,S.via.p),ky=S.via.p.join();
-    if(S.vk!==ky){S.vk=ky;S.vmin=dv}else S.vmin=Math.min(S.vmin,dv);
+    if(S.vk!==ky){S.vk=ky;S.vmin=dv;for(const q of S.pts)S.vmin=Math.min(S.vmin,metros([q[1],q[2]],S.via.p))}else S.vmin=Math.min(S.vmin,dv);
     if(dv<300)S.passou=true;
-    // passou perto da parada sem chegar a 300 m (ou o GPS pausou ali) e ja esta se afastando: conta como passada e refaz a rota
-    else if(S.vmin<5000&&dv>S.vmin+2000&&dv>2500){S.passou=true;marca();ultPed=0;salvar();tracar(p);return}
+    // passou perto da parada (pelo trajeto gravado) sem chegar a 300 m e ja esta se afastando: conta como passada e refaz a rota
+    else if(S.vmin<8000&&dv>S.vmin+4000){S.passou=true;marca();ultPed=0;salvar();tracar(p);return}
   }
   const lim=S.via&&!S.passou&&R.vi?R.vi+1:R.g.length;
   let o=achar(p,R.i-1,Math.min(lim,R.i+12));if(!o||o.d>80)o=achar(p,R.i,lim)||o;
