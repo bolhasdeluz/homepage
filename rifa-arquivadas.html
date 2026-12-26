@@ -31,6 +31,14 @@ th{color:#8a7a6e;font-weight:600}
 input.filtro{width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #e8dfd3;border-radius:8px;margin-top:10px;font-size:.85rem}
 .tabela-detalhe{margin-top:12px}
 .tabela-detalhe summary{cursor:pointer;color:#8a6d1a;font-size:.85rem;font-weight:600}
+.gastos-sub{font-size:.8rem;color:#8a7a6e;margin:8px 0}
+.gastos-lista{list-style:none;padding:0;margin:0 0 12px}
+.gastos-lista li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0e8dd;font-size:.85rem}
+.gastos-data{font-size:.72rem;color:#8a7a6e}
+.btn-remover-gasto{background:none;border:1px solid #e8dfd3;border-radius:8px;padding:4px 10px;font-size:.75rem;color:#a33;cursor:pointer;flex-shrink:0}
+.gastos-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.gastos-form input{flex:1;min-width:140px;box-sizing:border-box;padding:6px 10px;border:1px solid #e8dfd3;border-radius:8px;font-size:.85rem}
+.btn-lancar-gasto{background:#8a6d1a;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:.85rem;cursor:pointer}
 #status{color:#8a7a6e;font-size:.9rem;margin:20px 0}
 </style>
 </head>
@@ -44,6 +52,13 @@ input.filtro{width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid 
 const API = '/api/rifa';
 let senha = sessionStorage.getItem('rifaSorteioSenha') || '';
 let rifasCache = [];
+// guarda quais <details> estavam abertos antes de um re-render (ex: depois
+// de lançar um gasto), pra não fechar tudo de novo
+const abertos = new Set();
+function onToggleDetalhe(chave, aberto) { if (aberto) abertos.add(chave); else abertos.delete(chave); }
+function restaurarAbertos(listaEl) {
+  listaEl.querySelectorAll('details[data-chave]').forEach(d => { if (abertos.has(d.dataset.chave)) d.open = true; });
+}
 
 function fmtData(ts) { return ts ? new Date(ts).toLocaleString('pt-BR') : '—'; }
 function fmtMoeda(v) { return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -99,8 +114,11 @@ function renderLista() {
     const preco = Number(r.precoPorNumero) || 0;
     const arrecadado = (c.pago || 0) * preco;
     const aindaNaoConfirmado = (total - (c.pago || 0)) * preco;
+    const gastos = Array.isArray(r.gastos) ? r.gastos.slice().sort((a, b) => b.criadoEm - a.criadoEm) : [];
+    const totalGastos = gastos.reduce((soma, g) => soma + Number(g.valor || 0), 0);
+    const saldoLiquido = arrecadado - totalGastos;
     return `
-      <details class="rifa">
+      <details class="rifa" data-chave="rifa-${idx}" ontoggle="onToggleDetalhe('rifa-${idx}', this.open)">
         <summary>
           <div>
             <h2>${esc(r.titulo || 'Sem título')}</h2>
@@ -116,7 +134,7 @@ function renderLista() {
         ${preco ? `<div class="saldo">💰 Arrecadado (números pagos): <b>${fmtMoeda(arrecadado)}</b> · Ainda não confirmado (atribuído/reservado/livre): ${fmtMoeda(aindaNaoConfirmado)} · ${fmtMoeda(preco)}/número</div>` : ''}
         ${premios.length ? `<div class="premios"><b>Prêmios:</b> ${premios.map(esc).join(' · ')}</div>` : ''}
         ${vencedores.length ? `<div><b>Ganhadores:</b>${vencedores.map(v => `<div class="venc">🏆 nº ${esc(v.numero)} — ${esc(v.nome || '—')} (${esc(v.premio || '')})</div>`).join('')}</div>` : ''}
-        ${preco ? `<details class="tabela-detalhe">
+        ${preco ? `<details class="tabela-detalhe" data-chave="extrato-${idx}" ontoggle="onToggleDetalhe('extrato-${idx}', this.open)">
           <summary>▸ Ver extrato financeiro (${pagamentos.length} pagamento${pagamentos.length === 1 ? '' : 's'})</summary>
           <table>
             <thead><tr><th>Data</th><th>Número</th><th>Nome</th><th>Valor</th><th>Saldo acumulado</th></tr></thead>
@@ -133,7 +151,24 @@ function renderLista() {
             </tbody>
           </table>
         </details>` : ''}
-        <details class="tabela-detalhe">
+        <details class="tabela-detalhe" data-chave="gastos-${idx}" ontoggle="onToggleDetalhe('gastos-${idx}', this.open)">
+          <summary>▸ Ver gastos (${gastos.length}) — saldo líquido: ${fmtMoeda(saldoLiquido)}</summary>
+          <p class="gastos-sub">O que já foi comprado com o dinheiro arrecadado. Saldo líquido = arrecadado (números pagos) − gastos lançados.</p>
+          ${gastos.length ? `<ul class="gastos-lista">
+            ${gastos.map(g => `
+              <li>
+                <div><b>${esc(g.descricao)}</b> — ${fmtMoeda(g.valor)}<br><span class="gastos-data">${fmtData(g.criadoEm)}</span></div>
+                <button class="btn-remover-gasto" onclick="removerGasto(${idx}, '${esc(g.id)}')">remover</button>
+              </li>
+            `).join('')}
+          </ul>` : '<p class="gastos-sub">Nenhum gasto lançado ainda.</p>'}
+          <div class="gastos-form">
+            <input type="text" id="gasto-descricao-${idx}" placeholder="Descrição (ex: Air Fryer, taxa do InfinitePay...)">
+            <input type="number" id="gasto-valor-${idx}" placeholder="0,00" step="0.01" min="0">
+            <button class="btn-lancar-gasto" onclick="adicionarGasto(${idx})">+ Lançar gasto</button>
+          </div>
+        </details>
+        <details class="tabela-detalhe" data-chave="numeros-${idx}" ontoggle="onToggleDetalhe('numeros-${idx}', this.open)">
           <summary>▸ Ver lista de números (comprados, atribuídos e reservados)</summary>
           <input class="filtro" placeholder="Filtrar por número, nome, e-mail ou telefone..." oninput="filtrarTabela(${idx}, this.value)">
           <table id="tabela-${idx}">
@@ -154,6 +189,7 @@ function renderLista() {
       </details>
     `;
   }).join('');
+  restaurarAbertos(listaEl);
 }
 
 function filtrarTabela(idx, termo) {
@@ -161,6 +197,43 @@ function filtrarTabela(idx, termo) {
   document.querySelectorAll(`#tabela-${idx} tbody tr`).forEach(tr => {
     tr.style.display = !t || tr.dataset.busca.includes(t) ? '' : 'none';
   });
+}
+
+async function adicionarGasto(idx) {
+  const campoDescricao = document.getElementById(`gasto-descricao-${idx}`);
+  const campoValor = document.getElementById(`gasto-valor-${idx}`);
+  const descricao = campoDescricao.value.trim();
+  const valor = parseFloat(campoValor.value);
+  if (!descricao) { alert('Digite a descrição do gasto.'); return; }
+  if (!valor || valor <= 0) { alert('Digite um valor válido.'); return; }
+  const r = rifasCache[idx];
+  try {
+    const res = await fetch(API, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': senha },
+      body: JSON.stringify({ acao: 'adicionar-gasto', rifaId: r.id, descricao, valor }),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Não consegui lançar o gasto.'); return; }
+    rifasCache[idx] = data;
+    renderLista();
+  } catch (e) { alert('Não consegui lançar o gasto — tenta de novo.'); }
+}
+
+async function removerGasto(idx, id) {
+  if (!confirm('Remover esse gasto?')) return;
+  const r = rifasCache[idx];
+  try {
+    const res = await fetch(API, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': senha },
+      body: JSON.stringify({ acao: 'remover-gasto', rifaId: r.id, id }),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Não consegui remover o gasto.'); return; }
+    rifasCache[idx] = data;
+    renderLista();
+  } catch (e) { alert('Não consegui remover o gasto — tenta de novo.'); }
 }
 
 carregar();
