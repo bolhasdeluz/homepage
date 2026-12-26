@@ -17,6 +17,8 @@ p.sub{color:#8a7a6e;margin:0 0 20px;font-size:.9rem}
 .stats{display:flex;gap:16px;flex-wrap:wrap;margin:14px 0;font-size:.85rem}
 .stats b{display:block;font-size:1.1rem}
 .premios{font-size:.85rem;margin:10px 0}
+.saldo{font-size:.85rem;margin:8px 0;color:#2e7d4f}
+.saldo b{font-size:1rem}
 .venc{font-size:.85rem;padding:4px 0}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.8rem}
 th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #f0e8dd}
@@ -44,6 +46,7 @@ let senha = sessionStorage.getItem('rifaSorteioSenha') || '';
 let rifasCache = [];
 
 function fmtData(ts) { return ts ? new Date(ts).toLocaleString('pt-BR') : '—'; }
+function fmtMoeda(v) { return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 async function carregar() {
@@ -104,6 +107,7 @@ function renderLista() {
           ${[...STATUS_CONHECIDOS, ...Object.keys(c).filter(s => !STATUS_CONHECIDOS.includes(s) && c[s] > 0)]
             .map(s => `<div>${esc(STATUS_ROTULO[s] || s)}<b>${c[s] || 0}</b></div>`).join('')}
         </div>
+        ${r.precoPorNumero ? `<div class="saldo">💰 Arrecadado (números pagos): <b>${fmtMoeda((c.pago || 0) * r.precoPorNumero)}</b> · Previsto se vender tudo: ${fmtMoeda(total * r.precoPorNumero)} · ${fmtMoeda(r.precoPorNumero)}/número</div>` : ''}
         ${premios.length ? `<div class="premios"><b>Prêmios:</b> ${premios.map(esc).join(' · ')}</div>` : ''}
         ${vencedores.length ? `<div><b>Ganhadores:</b>${vencedores.map(v => `<div class="venc">🏆 nº ${esc(v.numero)} — ${esc(v.nome || '—')} (${esc(v.premio || '')})</div>`).join('')}</div>` : ''}
         <details class="tabela-detalhe">
