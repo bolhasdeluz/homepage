@@ -25,7 +25,10 @@ th{color:#8a7a6e;font-weight:600}
 .badge.pago{background:#eafaf0;color:#2e7d4f}
 .badge.reservado{background:#fff6e0;color:#8a6d1a}
 .badge.livre{background:#f3eee6;color:#8a7a6e}
+.badge.atribuido{background:#eef1fb;color:#3a4ba0}
 input.filtro{width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #e8dfd3;border-radius:8px;margin-top:10px;font-size:.85rem}
+.tabela-detalhe{margin-top:12px}
+.tabela-detalhe summary{cursor:pointer;color:#8a6d1a;font-size:.85rem;font-weight:600}
 #status{color:#8a7a6e;font-size:.9rem;margin:20px 0}
 </style>
 </head>
@@ -68,8 +71,11 @@ async function carregar() {
   }
 }
 
+const STATUS_CONHECIDOS = ['pago', 'atribuido', 'reservado', 'livre'];
+const STATUS_ROTULO = { pago: 'Pagos', atribuido: 'Atribuídos a vendedoras', reservado: 'Reservados', livre: 'Livres' };
+
 function contarStatus(numeros) {
-  const c = { pago: 0, reservado: 0, livre: 0 };
+  const c = {};
   Object.values(numeros || {}).forEach(info => { c[info.status] = (c[info.status] || 0) + 1; });
   return c;
 }
@@ -95,27 +101,29 @@ function renderLista() {
         </summary>
         <div class="stats">
           <div>Total de números<b>${total}</b></div>
-          <div>Pagos<b>${c.pago || 0}</b></div>
-          <div>Reservados<b>${c.reservado || 0}</b></div>
-          <div>Livres<b>${c.livre || 0}</b></div>
+          ${[...STATUS_CONHECIDOS, ...Object.keys(c).filter(s => !STATUS_CONHECIDOS.includes(s) && c[s] > 0)]
+            .map(s => `<div>${esc(STATUS_ROTULO[s] || s)}<b>${c[s] || 0}</b></div>`).join('')}
         </div>
         ${premios.length ? `<div class="premios"><b>Prêmios:</b> ${premios.map(esc).join(' · ')}</div>` : ''}
         ${vencedores.length ? `<div><b>Ganhadores:</b>${vencedores.map(v => `<div class="venc">🏆 nº ${esc(v.numero)} — ${esc(v.nome || '—')} (${esc(v.premio || '')})</div>`).join('')}</div>` : ''}
-        <input class="filtro" placeholder="Filtrar por número, nome, e-mail ou telefone..." oninput="filtrarTabela(${idx}, this.value)">
-        <table id="tabela-${idx}">
-          <thead><tr><th>Número</th><th>Status</th><th>Nome</th><th>E-mail</th><th>Telefone</th></tr></thead>
-          <tbody>
-            ${naoLivres.map(([numero, info]) => `
-              <tr data-busca="${esc((numero + ' ' + (info.nome||'') + ' ' + (info.email||'') + ' ' + (info.telefone||'')).toLowerCase())}">
-                <td>${esc(numero)}</td>
-                <td><span class="badge ${esc(info.status)}">${esc(info.status)}</span></td>
-                <td>${esc(info.nome || '—')}</td>
-                <td>${esc(info.email || '—')}</td>
-                <td>${esc(info.telefone || '—')}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
+        <details class="tabela-detalhe">
+          <summary>▸ Ver lista de números (comprados, atribuídos e reservados)</summary>
+          <input class="filtro" placeholder="Filtrar por número, nome, e-mail ou telefone..." oninput="filtrarTabela(${idx}, this.value)">
+          <table id="tabela-${idx}">
+            <thead><tr><th>Número</th><th>Status</th><th>Nome</th><th>E-mail</th><th>Telefone</th></tr></thead>
+            <tbody>
+              ${naoLivres.map(([numero, info]) => `
+                <tr data-busca="${esc((numero + ' ' + (info.nome||'') + ' ' + (info.email||'') + ' ' + (info.telefone||'')).toLowerCase())}">
+                  <td>${esc(numero)}</td>
+                  <td><span class="badge ${esc(info.status)}">${esc(info.status)}</span></td>
+                  <td>${esc(info.nome || '—')}</td>
+                  <td>${esc(info.email || '—')}</td>
+                  <td>${esc(info.telefone || '—')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </details>
       </details>
     `;
   }).join('');
