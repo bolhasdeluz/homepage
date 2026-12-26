@@ -13230,7 +13230,6 @@ function pcalGerarHtmlCompleto(ano) {
         diasHtml += `<div class="pcal-dia tem-sessao">
           <span class="pcal-dia-num${tentativa ? ' tentativa' : ''}" style="${estiloNum}">${d}</span>
           ${fechada ? '<span class="pcal-estrela">★</span>' : ''}
-          ${tentativa ? '<span class="pcal-interrogacao">？</span>' : ''}
         </div>`;
         doDia.forEach(s => {
           const chave = s.id || (s.nome + s.data);
@@ -13279,27 +13278,26 @@ function pcalGerarHtmlCompleto(ano) {
       .pcal-logo{width:46px;height:46px;object-fit:contain;margin-bottom:4px}
       .pcal-titulo{font-size:1.3rem;font-weight:700;letter-spacing:.03em}
       .pcal-subtitulo{font-size:.72rem;color:#8a6070;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
-      .pcal-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-      .pcal-mes{border:1px solid #e3b8a0;border-radius:10px;padding:6px 7px 8px;break-inside:avoid;page-break-inside:avoid}
-      .pcal-mes-nome{text-align:center;font-weight:700;font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;color:#c4396b;margin-bottom:4px}
-      .pcal-grade-semana,.pcal-grade-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
-      .pcal-dow{text-align:center;font-size:.46rem;font-weight:700;color:#8a6070;padding-bottom:2px}
-      .pcal-dia{display:flex;align-items:center;justify-content:center;padding:1px 0;position:relative}
-      .pcal-dia-num{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;font-size:.5rem;color:#2e1a0e}
+      .pcal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+      .pcal-mes{border:1px solid #e3b8a0;border-radius:12px;padding:10px 11px 12px;break-inside:avoid;page-break-inside:avoid}
+      .pcal-mes-nome{text-align:center;font-weight:700;font-size:.92rem;text-transform:uppercase;letter-spacing:.07em;color:#c4396b;margin-bottom:6px}
+      .pcal-grade-semana,.pcal-grade-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+      .pcal-dow{text-align:center;font-size:.6rem;font-weight:700;color:#8a6070;padding-bottom:3px}
+      .pcal-dia{display:flex;align-items:center;justify-content:center;gap:1px;padding:2px 0}
+      .pcal-dia-num{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;font-size:.72rem;color:#2e1a0e}
       .pcal-dia.tem-sessao .pcal-dia-num{color:#fff;font-weight:700}
       .pcal-dia.feriado .pcal-dia-num{color:#c9963c;font-weight:700}
       .pcal-dia-num.tentativa{background:#fff!important;font-weight:700}
-      .pcal-estrela{position:absolute;top:-3px;right:1px;font-size:6px;color:#c9963c;line-height:1}
-      .pcal-interrogacao{position:absolute;top:-3px;right:1px;font-size:6px;color:#8a6070;line-height:1}
+      .pcal-estrela{font-size:9px;color:#c9963c;line-height:1}
       .pcal-legenda-dia-num.tentativa{background:#fff!important;border:1.5px dashed;font-weight:700}
-      .pcal-legenda-mes{margin-top:5px;padding-top:4px;border-top:1px dashed #e3b8a0;font-size:.52rem;color:#555;line-height:1.5}
-      .pcal-legenda-dia{display:flex;align-items:center;gap:4px}
-      .pcal-legenda-dia-num{display:inline-flex;align-items:center;justify-content:center;min-width:12px;height:12px;padding:0 3px;border-radius:7px;color:#fff;font-weight:700;font-size:.44rem;flex-shrink:0}
-      .pcal-legenda{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 16px;margin-top:14px;font-size:.62rem;color:#555}
+      .pcal-legenda-mes{margin-top:7px;padding-top:6px;border-top:1px dashed #e3b8a0;font-size:.68rem;color:#555;line-height:1.6}
+      .pcal-legenda-dia{display:flex;align-items:center;gap:5px}
+      .pcal-legenda-dia-num{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:9px;color:#fff;font-weight:700;font-size:.58rem;flex-shrink:0}
+      .pcal-legenda{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 18px;margin-top:16px;font-size:.76rem;color:#555}
       .pcal-legenda-item{display:flex;align-items:center;gap:5px}
-      .pcal-legenda-bola{display:inline-block;width:9px;height:9px;border-radius:50%}
+      .pcal-legenda-bola{display:inline-block;width:11px;height:11px;border-radius:50%}
       .pcal-rodape{text-align:center;margin-top:12px;font-size:.6rem;color:#8a6070;font-style:italic}
-      @page{size:A4 landscape;margin:8mm}
+      @page{size:A3 landscape;margin:8mm}
       @media print{ body{padding:0} }
     </style></head>
     <body>
@@ -13319,14 +13317,14 @@ function pcalGerarHtmlCompleto(ano) {
     // geram legendas mais longas) — em vez de confiar só na quebra de
     // página do navegador (que às vezes corta no meio de um mês), encolhe
     // a página inteira na razão exata que faz tudo caber numa folha só de
-    // A4 paisagem, do jeito que uma pessoa real mede "será que cabe?"
+    // A3 paisagem, do jeito que uma pessoa real mede "será que cabe?"
     (function () {
       function ajustarEscala() {
         var pagina = document.getElementById('pcal-pagina');
         if (!pagina) { window.__pcalPronto = true; return; }
         var mmParaPx = 96 / 25.4;
-        var alturaDisponivel = (210 - 16) * mmParaPx;
-        var larguraDisponivel = (297 - 16) * mmParaPx;
+        var alturaDisponivel = (297 - 16) * mmParaPx;
+        var larguraDisponivel = (420 - 16) * mmParaPx;
         var alturaConteudo = pagina.scrollHeight;
         var larguraConteudo = pagina.scrollWidth;
         var escala = Math.min(1, alturaDisponivel / alturaConteudo, larguraDisponivel / larguraConteudo);
