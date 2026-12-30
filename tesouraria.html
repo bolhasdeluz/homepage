@@ -744,21 +744,10 @@ body{padding-bottom:64px}
           </select>
         </div>
         <div class="field"><label class="field-label">Mês de competência</label>
-          <select id="edit-competencia">
-            <option value="">Mesmo mês do pagamento</option>
-            <option value="2025-01">Janeiro/2025</option><option value="2025-02">Fevereiro/2025</option>
-            <option value="2025-03">Março/2025</option><option value="2025-04">Abril/2025</option>
-            <option value="2025-05">Maio/2025</option><option value="2025-06">Junho/2025</option>
-            <option value="2025-07">Julho/2025</option><option value="2025-08">Agosto/2025</option>
-            <option value="2025-09">Setembro/2025</option><option value="2025-10">Outubro/2025</option>
-            <option value="2025-11">Novembro/2025</option><option value="2025-12">Dezembro/2025</option>
-            <option value="2026-01">Janeiro/2026</option><option value="2026-02">Fevereiro/2026</option>
-            <option value="2026-03">Março/2026</option><option value="2026-04">Abril/2026</option>
-            <option value="2026-05">Maio/2026</option><option value="2026-06">Junho/2026</option>
-            <option value="2026-07">Julho/2026</option><option value="2026-08">Agosto/2026</option>
-            <option value="2026-09">Setembro/2026</option><option value="2026-10">Outubro/2026</option>
-            <option value="2026-11">Novembro/2026</option><option value="2026-12">Dezembro/2026</option>
-          </select>
+          <select id="edit-competencia"></select>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--text-dim);cursor:pointer;">
+            <input type="checkbox" id="edit-competencia-antigos" onchange="toggleCompetenciaAntigos('edit-competencia', this)"> Mostrar meses anteriores
+          </label>
         </div>
       </div>
 
@@ -908,21 +897,10 @@ body{padding-bottom:64px}
           <div class="field"><label class="field-label">Data pagamento</label><input type="date" id="entrada-data"></div>
         </div>
         <div class="field"><label class="field-label">Mês de competência</label>
-          <select id="entrada-competencia">
-            <option value="">Mesmo mês do pagamento</option>
-            <option value="2025-01">Janeiro/2025</option><option value="2025-02">Fevereiro/2025</option>
-            <option value="2025-03">Março/2025</option><option value="2025-04">Abril/2025</option>
-            <option value="2025-05">Maio/2025</option><option value="2025-06">Junho/2025</option>
-            <option value="2025-07">Julho/2025</option><option value="2025-08">Agosto/2025</option>
-            <option value="2025-09">Setembro/2025</option><option value="2025-10">Outubro/2025</option>
-            <option value="2025-11">Novembro/2025</option><option value="2025-12">Dezembro/2025</option>
-            <option value="2026-01">Janeiro/2026</option><option value="2026-02">Fevereiro/2026</option>
-            <option value="2026-03">Março/2026</option><option value="2026-04">Abril/2026</option>
-            <option value="2026-05">Maio/2026</option><option value="2026-06">Junho/2026</option>
-            <option value="2026-07">Julho/2026</option><option value="2026-08">Agosto/2026</option>
-            <option value="2026-09">Setembro/2026</option><option value="2026-10">Outubro/2026</option>
-            <option value="2026-11">Novembro/2026</option><option value="2026-12">Dezembro/2026</option>
-          </select>
+          <select id="entrada-competencia"></select>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--text-dim);cursor:pointer;">
+            <input type="checkbox" id="entrada-competencia-antigos" onchange="toggleCompetenciaAntigos('entrada-competencia', this)"> Mostrar meses anteriores
+          </label>
         </div>
         <div class="field"><label class="field-label">Observação</label><input type="text" id="entrada-obs" placeholder="Opcional…"></div>
         <button class="btn-primary entrada-btn" onclick="salvarEntrada()">Registrar Entrada</button>
@@ -1198,6 +1176,42 @@ body{padding-bottom:64px}
     if (!d) return '';
     var parts = d.split('-');
     return parts[2] + '/' + parts[1] + '/' + parts[0];
+  }
+  // Gera as opções do <select> de "mês de competência", do mais recente/futuro
+  // pro mais antigo. Sem incluirAntigos, mostra só uma janela (mês atual -2 até
+  // +6) — o bastante pra lançar mensalidade do próximo ano sem uma lista enorme;
+  // quem precisar de um mês mais antigo marca "mostrar meses anteriores".
+  function gerarOpcoesCompetencia(incluirAntigos) {
+    var hoje = new Date();
+    var anoBase = hoje.getFullYear(), mesBase = hoje.getMonth();
+    var futuro = 6;
+    var passado = incluirAntigos ? 36 : 2;
+    var opcoes = [];
+    for (var i = futuro; i >= -passado; i--) {
+      var d = new Date(anoBase, mesBase + i, 1);
+      var valor = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      opcoes.push('<option value="' + valor + '">' + MESES_NOMES_FULL[d.getMonth()] + '/' + d.getFullYear() + '</option>');
+    }
+    return opcoes.join('');
+  }
+  // Preenche um <select> de competência preservando o valor já escolhido.
+  // valorForcar (opcional) garante que esse valor apareça como opção mesmo
+  // fora da janela padrão — usado ao abrir "Editar lançamento" de um registro antigo.
+  function popularCompetencia(id, incluirAntigos, valorForcar) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var val = (valorForcar !== undefined) ? valorForcar : el.value;
+    el.innerHTML = '<option value="">Mesmo mês do pagamento</option>' + gerarOpcoesCompetencia(incluirAntigos);
+    el.value = val;
+    if (val && el.value !== val) {
+      var p = val.split('-');
+      var label = (MESES_NOMES_FULL[parseInt(p[1], 10) - 1] || p[1]) + '/' + p[0];
+      el.insertAdjacentHTML('afterbegin', '<option value="' + val + '">' + label + '</option>');
+      el.value = val;
+    }
+  }
+  function toggleCompetenciaAntigos(id, checkbox) {
+    popularCompetencia(id, checkbox.checked);
   }
   function showToast(msg) {
     var t = document.getElementById('toast');
@@ -3799,7 +3813,7 @@ body{padding-bottom:64px}
 
     if (isEntrada) {
       document.getElementById('edit-membro').value = l.membro || '';
-      document.getElementById('edit-competencia').value = l.competencia || '';
+      popularCompetencia('edit-competencia', document.getElementById('edit-competencia-antigos').checked, l.competencia || '');
     } else {
       document.getElementById('edit-conta').value = l.conta || '';
       // Status
@@ -4038,12 +4052,7 @@ body{padding-bottom:64px}
       extra.style.display = 'block';
       extra.innerHTML = '<select class="parte-competencia" style="width:100%;background:transparent;border:1px solid var(--border);border-radius:6px;font-family:\'DM Sans\',sans-serif;font-size:13px;padding:6px 8px;-webkit-appearance:none;">'
         + '<option value="">Mês de competência (opcional)…</option>'
-        + '<option value="2026-01">Janeiro/2026</option><option value="2026-02">Fevereiro/2026</option>'
-        + '<option value="2026-03">Março/2026</option><option value="2026-04">Abril/2026</option>'
-        + '<option value="2026-05">Maio/2026</option><option value="2026-06">Junho/2026</option>'
-        + '<option value="2026-07">Julho/2026</option><option value="2026-08">Agosto/2026</option>'
-        + '<option value="2026-09">Setembro/2026</option><option value="2026-10">Outubro/2026</option>'
-        + '<option value="2026-11">Novembro/2026</option><option value="2026-12">Dezembro/2026</option>'
+        + gerarOpcoesCompetencia(false)
         + '</select>';
     } else {
       extra.style.display = 'none';
@@ -4256,6 +4265,8 @@ body{padding-bottom:64px}
 
   // Busca a lista de membros atualizada (ver /api/membros)
   carregarMembros();
+  popularCompetencia('entrada-competencia', false);
+  popularCompetencia('edit-competencia', false);
 </script>
 
 <!-- ═══════════════════════════════════════════════════════════
