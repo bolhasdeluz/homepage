@@ -6656,8 +6656,8 @@ function pfListaSecundaria(grupoUsuario, ehAdmin) {
     const itens = sec.items.filter(item => {
       if (item.showMenu === false) return false;
       if (PF_IDS_BOTOES_FIXOS.has(item.id)) return false;
-      if (item.page === 'rifa' && !_pfRifaAtiva) return false;
-      if (item.page === 'camiseta' && !_pfCamisetaAtiva) return false;
+      if ((item.page === 'rifa' || item.id === 'link-da-rifa') && !_pfRifaAtiva) return false;
+      if ((item.page === 'camiseta' || item.id === 'camiseta') && !_pfCamisetaAtiva) return false;
       return nivelVisivel(nivelMinimoDeItemLegado(item), grupoUsuario);
     });
     if (itens.length) grupos.push({ label: sec.label, cor: sec.cor || '', itens });
@@ -6774,8 +6774,8 @@ function renderCards() {
         html += widgetTile(item, `onclick="showPage('apoie');return false"`, 'Como nos ajudar');
         return;
       }
-      if (item.page === 'rifa' && !_pfRifaAtiva) return;
-      if (item.page === 'camiseta' && !_pfCamisetaAtiva) return;
+      if ((item.page === 'rifa' || item.id === 'link-da-rifa') && !_pfRifaAtiva) return;
+      if ((item.page === 'camiseta' || item.id === 'camiseta') && !_pfCamisetaAtiva) return;
       let onclick = '';
       if (item.type === 'internal') onclick = `onclick="showPage('${item.page}');return false"`;
       else if (item.type === 'members') {
